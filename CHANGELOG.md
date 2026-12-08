@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7
+
+- **Terminal (CLI) Responsiveness & Prompt Optimization:** added a dedicated lean `terminalPrompt` for `AGENTS.md` (removing references to unavailable MCP/internal tools and pointing directly to local skill files), upgraded PTY streaming to 60Hz coalesced (`16 ms` / `64 KB`) base64-encoded IPC batches with resize deduplication and `requestAnimationFrame` throttling, and increased the terminal file-watcher debounce to `650 ms` while ignoring `CLAUDE.md`, `GEMINI.md`, and editor temp/swap files.
+
 ## 0.1.6
 
 - **Embedded Interactive Terminal (PTY):** added a native `CHAT | TERMINAL` workspace in the Editor powered by Rust `portable-pty` and `xterm.js` (synced with Swiss Dark/Light themes), automatic `AGENTS.md` project context generation, live file watching for automatic preview & timeline reload, 1-click *Send marks* / *Paste brief* actions, and direct **Terminal (CLI)** launch from Home without requiring an API key.

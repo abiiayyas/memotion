@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::Path;
+use std::sync::mpsc::{self, RecvTimeoutError, TryRecvError};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
 use serde::Serialize;
@@ -19,12 +21,36 @@ pub struct PtyManager(Mutex<HashMap<String, PtySession>>);
 #[derive(Clone, Serialize)]
 struct PtyDataPayload {
     id: String,
-    data: Vec<u8>,
+    data: String,
 }
 
 #[derive(Clone, Serialize)]
 struct PtyExitPayload {
     id: String,
+}
+
+const FRAME_INTERVAL: Duration = Duration::from_millis(16);
+const MAX_BATCH_BYTES: usize = 64 * 1024;
+const BASE64_TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/// Standard RFC 4648 base64 encoding with `=` padding so PTY chunks avoid JSON integer array overhead.
+fn encode_base64(input: &[u8]) -> String {
+    if input.is_empty() {
+        return String::new();
+    }
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as usize;
+        let b1 = if chunk.len() > 1 { chunk[1] as usize } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as usize } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+
+        out.push(BASE64_TABLE[(n >> 18) & 0x3f] as char);
+        out.push(BASE64_TABLE[(n >> 12) & 0x3f] as char);
+        out.push(if chunk.len() > 1 { BASE64_TABLE[(n >> 6) & 0x3f] as char } else { '=' });
+        out.push(if chunk.len() > 2 { BASE64_TABLE[n & 0x3f] as char } else { '=' });
+    }
+    out
 }
 
 impl PtyManager {
@@ -105,20 +131,87 @@ pub fn pty_spawn(
         },
     );
 
+    let (tx, rx) = mpsc::sync_channel::<Vec<u8>>(64);
+
     std::thread::spawn(move || {
-        let mut buf = [0u8; 4096];
+        let mut buf = [0u8; 16384];
         loop {
             match reader.read(&mut buf) {
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
-                    let _ = app.emit(
-                        "pty-data",
-                        PtyDataPayload {
-                            id: id.clone(),
-                            data: buf[..n].to_vec(),
-                        },
-                    );
+                    if tx.send(buf[..n].to_vec()).is_err() {
+                        break;
+                    }
                 }
+            }
+        }
+    });
+
+    std::thread::spawn(move || {
+        let mut batch = Vec::with_capacity(MAX_BATCH_BYTES);
+        let mut last_flush: Option<Instant> = None;
+
+        while let Ok(first) = rx.recv() {
+            batch.extend_from_slice(&first);
+            let mut disconnected = false;
+
+            while batch.len() < MAX_BATCH_BYTES {
+                match rx.try_recv() {
+                    Ok(chunk) => batch.extend_from_slice(&chunk),
+                    Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Disconnected) => {
+                        disconnected = true;
+                        break;
+                    }
+                }
+            }
+
+            if !disconnected {
+                if let Some(prev) = last_flush {
+                    while batch.len() < MAX_BATCH_BYTES {
+                        let remaining = FRAME_INTERVAL.saturating_sub(prev.elapsed());
+                        if remaining.is_zero() {
+                            break;
+                        }
+                        match rx.recv_timeout(remaining) {
+                            Ok(chunk) => {
+                                batch.extend_from_slice(&chunk);
+                                while batch.len() < MAX_BATCH_BYTES {
+                                    match rx.try_recv() {
+                                        Ok(more) => batch.extend_from_slice(&more),
+                                        Err(TryRecvError::Empty) => break,
+                                        Err(TryRecvError::Disconnected) => {
+                                            disconnected = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if disconnected {
+                                    break;
+                                }
+                            }
+                            Err(RecvTimeoutError::Timeout) => break,
+                            Err(RecvTimeoutError::Disconnected) => {
+                                disconnected = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            let _ = app.emit(
+                "pty-data",
+                PtyDataPayload {
+                    id: id.clone(),
+                    data: encode_base64(&batch),
+                },
+            );
+            batch.clear();
+            last_flush = Some(Instant::now());
+
+            if disconnected {
+                break;
             }
         }
         let _ = app.emit("pty-exit", PtyExitPayload { id });
@@ -159,4 +252,25 @@ pub fn pty_kill(state: State<PtyManager>, id: String) -> Result<(), String> {
         let _ = session.child.kill();
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::encode_base64;
+
+    #[test]
+    fn encodes_empty_and_padding_variants() {
+        assert_eq!(encode_base64(b""), "");
+        assert_eq!(encode_base64(b"a"), "YQ==");
+        assert_eq!(encode_base64(b"ab"), "YWI=");
+        assert_eq!(encode_base64(b"abc"), "YWJj");
+        assert_eq!(encode_base64(b"hello world"), "aGVsbG8gd29ybGQ=");
+    }
+
+    #[test]
+    fn encodes_ansi_and_binary_bytes() {
+        let ansi = b"\x1b[38;2;255;72;20mOK\x1b[0m\r\n";
+        assert_eq!(encode_base64(ansi), "G1szODsyOzI1NTs3MjsyMG1PSxtbMG0NCg==");
+        assert_eq!(encode_base64(&[0x00, 0x7f, 0x80, 0xff]), "AH+A/w==");
+    }
 }

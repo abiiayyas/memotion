@@ -4,14 +4,15 @@ import { join } from "node:path";
 import type { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { buildBrief } from "../agent/brief.js";
-import { systemPrompt, type Brief } from "../agent/prompt.js";
+import { terminalPrompt, type Brief } from "../agent/prompt.js";
+import { dataDir } from "../config.js";
 import { ChatContext, markCommentsSent, renderContext } from "../marks/store.js";
 import { listMedia, projectPath, readMeta, type ProjectMeta } from "../projects/store.js";
 import { keepAlive } from "../sse.js";
 
 export const AGENT_CONTEXT_SENTINEL = "<!-- memotion:auto -->";
 
-const WATCH_DEBOUNCE_MS = 350;
+const WATCH_DEBOUNCE_MS = 650;
 
 export function isIgnoredWatchPath(filename: string | null | undefined): boolean {
   if (!filename) return false;
@@ -29,14 +30,27 @@ export function isIgnoredWatchPath(filename: string | null | undefined): boolean
   ) {
     return true;
   }
-  if (last === "AGENTS.md" || last === "memotion.json" || last === ".DS_Store" || last.endsWith(".part")) {
+  if (
+    last === "AGENTS.md" ||
+    last === "CLAUDE.md" ||
+    last === "GEMINI.md" ||
+    last === "memotion.json" ||
+    last === ".DS_Store" ||
+    last.endsWith(".part") ||
+    last.endsWith(".tmp") ||
+    last.endsWith(".swp") ||
+    last.endsWith(".swo") ||
+    last.endsWith(".bak") ||
+    last.endsWith("~")
+  ) {
     return true;
   }
   return false;
 }
 
 export function renderAgentsMd(meta: ProjectMeta, media: string[], brief: Brief, userBrief?: string): string {
-  const prompt = systemPrompt(meta, media, brief, false);
+  const skillPath = brief.skill ? join(dataDir(), "skills", brief.skill.id, "SKILL.md") : undefined;
+  const prompt = terminalPrompt(meta, media, brief, skillPath);
   const briefSection = userBrief?.trim()
     ? `\n## User Brief\n${userBrief.trim()}\n`
     : "";

@@ -62,6 +62,15 @@ function currentTermTheme(): ITheme {
   return document.documentElement.dataset.theme === "light" ? LIGHT_THEME : DARK_THEME;
 }
 
+function decodeBase64(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
 export function TerminalPanel({
   project,
   visible,
@@ -81,6 +90,7 @@ export function TerminalPanel({
   const sessionId = `term-${project.id}`;
   const cwdRef = useRef<string | null>(null);
   const spawnedRef = useRef(false);
+  const lastSizeRef = useRef<{ cols: number; rows: number } | null>(null);
   const initialBriefRef = useRef(initialBrief);
   initialBriefRef.current = initialBrief;
 
@@ -103,6 +113,9 @@ export function TerminalPanel({
     if (!term || !fit || !el || el.clientWidth === 0 || el.clientHeight === 0) return;
     fit.fit();
     if (inTauri && spawnedRef.current) {
+      const prev = lastSizeRef.current;
+      if (prev && prev.cols === term.cols && prev.rows === term.rows) return;
+      lastSizeRef.current = { cols: term.cols, rows: term.rows };
       void invoke("pty_resize", { id: sessionId, cols: term.cols, rows: term.rows }).catch(() => undefined);
     }
   }, [sessionId]);
@@ -111,6 +124,7 @@ export function TerminalPanel({
     setStatus("starting");
     setError(null);
     spawnedRef.current = false;
+    lastSizeRef.current = null;
     try {
       const prep = await api.prepareTerminal(project.id, initialBriefRef.current ?? undefined);
       cwdRef.current = prep.cwd;
@@ -127,6 +141,7 @@ export function TerminalPanel({
       const cols = Math.max(20, term?.cols ?? 80);
       const rows = Math.max(8, term?.rows ?? 24);
       await invoke("pty_spawn", { id: sessionId, cwd: prep.cwd, cols, rows });
+      lastSizeRef.current = { cols, rows };
       spawnedRef.current = true;
       setStatus("ready");
       term?.focus();
@@ -170,9 +185,9 @@ export function TerminalPanel({
       }
     });
 
-    void listen<{ id: string; data: number[] }>("pty-data", (e) => {
-      if (e.payload.id === sessionId) {
-        term.write(new Uint8Array(e.payload.data));
+    void listen<{ id: string; data: string }>("pty-data", (e) => {
+      if (e.payload.id === sessionId && e.payload.data.length > 0) {
+        term.write(decodeBase64(e.payload.data));
       }
     }).then((fn) => {
       if (cancelled) fn();
@@ -195,13 +210,21 @@ export function TerminalPanel({
     });
     themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
-    const ro = new ResizeObserver(() => fitAndResize());
+    let resizeRaf: number | null = null;
+    const ro = new ResizeObserver(() => {
+      if (resizeRaf !== null) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = null;
+        fitAndResize();
+      });
+    });
     if (hostRef.current) ro.observe(hostRef.current);
 
     void spawnShell();
 
     return () => {
       cancelled = true;
+      if (resizeRaf !== null) cancelAnimationFrame(resizeRaf);
       themeObs.disconnect();
       ro.disconnect();
       dataSub.dispose();

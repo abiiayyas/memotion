@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { isIgnoredWatchPath } from "../src/routes/terminal.js";
 import { buildApp } from "../src/server.js";
 
 const dataDir = mkdtempSync(join(tmpdir(), "memotion-terminal-"));
@@ -47,6 +48,12 @@ describe("terminal bridge routes", () => {
     expect(content1).toContain("landscape, 1920x1080, 30 fps");
     expect(content1).toContain("## User Brief");
     expect(content1).toContain("Create a 15s kinetic promo");
+    expect(content1).not.toContain("call read_docs");
+    expect(content1).not.toContain("call `read_skill`");
+    expect(content1).not.toContain("Run check");
+    expect(content1).not.toContain("Run snapshot");
+    expect(content1).not.toContain("Call `generate_voiceover`");
+    expect(content1).toContain("Do not search for or run Memotion MCP tools");
 
     // Rename project -> auto-managed AGENTS.md updates.
     writeFileSync(
@@ -155,5 +162,16 @@ describe("terminal bridge routes", () => {
     expect(buffer).toContain('"type":"changed"');
     expect(buffer).toContain("index.html");
     expect(buffer).not.toContain("comments.json");
+  });
+
+  it("ignores agent context and editor swap/temp files while watching real composition edits", () => {
+    expect(isIgnoredWatchPath("CLAUDE.md")).toBe(true);
+    expect(isIgnoredWatchPath("GEMINI.md")).toBe(true);
+    expect(isIgnoredWatchPath("AGENTS.md")).toBe(true);
+    expect(isIgnoredWatchPath("index.html.tmp")).toBe(true);
+    expect(isIgnoredWatchPath(".index.html.swp")).toBe(true);
+    expect(isIgnoredWatchPath("compositions/scene1.html~")).toBe(true);
+    expect(isIgnoredWatchPath("index.html")).toBe(false);
+    expect(isIgnoredWatchPath("compositions/scene1.html")).toBe(false);
   });
 });
