@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { resolveGeminiStyle } from "./style.js";
 import type { VoiceOption } from "./types.js";
 
 /**
@@ -89,13 +90,18 @@ export async function synthesizeGemini(
   voice: string = DEFAULT_GEMINI_VOICE,
   baseURL: string = DEFAULT_BASE,
   model: string = GEMINI_TTS_MODEL,
+  style?: string,
 ): Promise<{ wav: Buffer } & WavAudio> {
+  const deliveryStyle = resolveGeminiStyle(style);
+  const textPart = deliveryStyle
+    ? { type: "text", text, annotations: [{ type: "speech_metadata", style: deliveryStyle }] }
+    : { type: "text", text };
   const res = await fetch(`${baseURL}/interactions`, {
     method: "POST",
     headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
     body: JSON.stringify({
       model,
-      input: [{ type: "user_input", content: [{ type: "text", text }] }],
+      input: [{ type: "user_input", content: [textPart] }],
       response_format: { type: "audio" },
       generation_config: { speech_config: [{ voice }] },
     }),

@@ -1,7 +1,11 @@
 import { z } from "zod";
+import { applyElevenLabsTag, resolveElevenLabsStyle, stripElevenLabsTags } from "./style.js";
 import type { VoiceOption, WordTiming } from "./types.js";
 
 const DEFAULT_BASE = "https://api.elevenlabs.io/v1";
+export const ELEVENLABS_MODEL = "eleven_v3";
+export const ELEVENLABS_FALLBACK_MODEL = "eleven_multilingual_v2";
+export const ELEVENLABS_V3_MAX_CHARS = 5000;
 
 const Alignment = z.object({
   characters: z.array(z.string()),
@@ -35,6 +39,23 @@ export function wordsFromAlignment(a: Alignment): WordTiming[] {
   };
   for (let i = 0; i < a.characters.length; i++) {
     const ch = a.characters[i] ?? "";
+    if (ch === "[") {
+      const limit = Math.min(a.characters.length, i + 122);
+      let close = -1;
+      for (let j = i + 1; j < limit; j++) {
+        const c = a.characters[j] ?? "";
+        if (c === "]") {
+          close = j;
+          break;
+        }
+        if (c === "\n" || c === "[") break;
+      }
+      if (close > i) {
+        flush();
+        i = close;
+        continue;
+      }
+    }
     const s = a.character_start_times_seconds[i] ?? end;
     const e = a.character_end_times_seconds[i] ?? s;
     if (/\s/.test(ch)) {
@@ -49,23 +70,47 @@ export function wordsFromAlignment(a: Alignment): WordTiming[] {
   return words;
 }
 
+export interface ElevenLabsOptions {
+  style?: string;
+  modelId?: string;
+}
+
 export async function synthesizeElevenLabs(
   text: string,
   apiKey: string,
   voiceId: string = "21m00Tcm4TlvDq8ikWAM", // Rachel
   baseURL: string = DEFAULT_BASE,
+  opts: ElevenLabsOptions = {},
 ): Promise<{ audioBytes: Buffer; duration: number; words: WordTiming[] }> {
+  const resolved = resolveElevenLabsStyle(opts.style);
+  const v3Text = applyElevenLabsTag(text, resolved.tag);
+  let modelId = opts.modelId ?? ELEVENLABS_MODEL;
+  if (modelId === ELEVENLABS_MODEL && v3Text.length > ELEVENLABS_V3_MAX_CHARS) {
+    modelId = ELEVENLABS_FALLBACK_MODEL;
+  }
+  const body = modelId.startsWith("eleven_v3")
+    ? {
+        text: v3Text,
+        model_id: modelId,
+        voice_settings: { stability: resolved.stability },
+      }
+    : {
+        text: stripElevenLabsTags(text),
+        model_id: modelId,
+        voice_settings: resolved.v2,
+      };
+
   const res = await fetch(`${baseURL}/text-to-speech/${encodeURIComponent(voiceId)}/with-timestamps`, {
     method: "POST",
     headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ text, model_id: "eleven_multilingual_v2" }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`ElevenLabs TTS failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
 
   const data = TimestampsResponse.parse(await res.json());
   const words = wordsFromAlignment(data.alignment);
-  const last = words.at(-1);
-  return { audioBytes: Buffer.from(data.audio_base64, "base64"), duration: last ? last.end + 0.1 : 1, words };
+  const lastEnd = words.at(-1)?.end ?? data.alignment.character_end_times_seconds.at(-1);
+  return { audioBytes: Buffer.from(data.audio_base64, "base64"), duration: lastEnd !== undefined ? lastEnd + 0.1 : 1, words };
 }
 
 export async function listElevenLabsVoices(apiKey: string, baseURL: string = DEFAULT_BASE): Promise<VoiceOption[]> {

@@ -6,6 +6,7 @@ export interface SpeechChoices {
   text: string;
   provider?: TtsRequest["provider"];
   voice?: string;
+  style?: string;
   withCaptions?: boolean;
   captionStyle?: CaptionStyle;
 }
@@ -34,9 +35,10 @@ export function captionLook(prefs: Preferences, orientation: "landscape" | "port
 export function resolveSpeech(args: SpeechChoices, prefs: Preferences, orientation: "landscape" | "portrait"): { tts: TtsRequest; captions: CaptionRequest | undefined } {
   const provider = args.provider ?? prefs.voiceVendor;
   const voice = args.voice ?? (provider === prefs.voiceVendor ? prefs.voiceId : undefined);
+  const style = args.style ?? prefs.voiceStyle;
   const captionsWanted = prefs.captionsOn && args.withCaptions !== false;
   return {
-    tts: { text: args.text, provider, voice, rate: prefs.voiceRate },
+    tts: { text: args.text, provider, voice, rate: prefs.voiceRate, style },
     captions: captionsWanted ? captionLook(prefs, orientation, args.captionStyle) : undefined,
   };
 }

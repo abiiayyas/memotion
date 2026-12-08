@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api";
 import { usePrefs } from "../../prefs";
 import type { AppSettings, CaptionStyle, LocalTtsStatus, Preferences, VoiceOption } from "../../types";
+import { VOICE_STYLE_PRESETS, isPresetVoiceStyle, type VoiceStyleChoice } from "../../voiceStyles";
 import { Row, Seg, Slider, Switch } from "./Rows";
 
 type Vendor = Preferences["voiceVendor"];
@@ -37,8 +38,20 @@ export function MediaSection() {
   const [local, setLocal] = useState<LocalTtsStatus | null>(null);
   const [app, setApp] = useState<AppSettings | null>(null);
   const [drafts, setDrafts] = useState<Record<KeyVendor, string>>({ openai: "", gemini: "", elevenlabs: "" });
+  const [pickingCustom, setPickingCustom] = useState(false);
+  const [customStyle, setCustomStyle] = useState("");
   const [installing, setInstalling] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!prefs) return;
+    if (isPresetVoiceStyle(prefs.voiceStyle)) {
+      setPickingCustom(false);
+    } else {
+      setPickingCustom(true);
+      setCustomStyle(prefs.voiceStyle);
+    }
+  }, [prefs?.voiceStyle]);
 
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
   const load = useCallback(async () => {
@@ -95,6 +108,9 @@ export function MediaSection() {
   const vendor = prefs?.voiceVendor ?? "edge";
   const vendorVoices = voices.filter((v) => v.provider === vendor);
   const needsKey = (vendor === "openai" || vendor === "gemini" || vendor === "elevenlabs") && !keys[vendor];
+  const savedStyle = prefs?.voiceStyle ?? "natural";
+  const showCustom = pickingCustom || !isPresetVoiceStyle(savedStyle);
+  const styleSelectValue: VoiceStyleChoice = showCustom ? "custom" : (savedStyle.trim().toLowerCase() as VoiceStyleChoice);
 
   const keyRow = (v: KeyVendor, title: string, desc: string) => (
     <Row title={title} desc={`${desc} ${keys[v] ? "A key is saved." : "No key yet."}`}>
@@ -131,6 +147,49 @@ export function MediaSection() {
         <Row title="Speaking speed">
           <Slider value={Math.round((prefs?.voiceRate ?? 1) * 100)} min={50} max={200} step={5} unit="%" label="Speaking speed" disabled={!prefs} onCommit={(v) => change({ voiceRate: v / 100 })} />
         </Row>
+        {(vendor === "gemini" || vendor === "elevenlabs") && (
+          <Row title="Voice expression" desc="How Google Gemini and ElevenLabs deliver the script.">
+            <div className="row">
+              <select
+                aria-label="Voice expression"
+                value={styleSelectValue}
+                disabled={!prefs}
+                onChange={(e) => {
+                  const next = e.target.value as VoiceStyleChoice;
+                  if (next === "custom") {
+                    setPickingCustom(true);
+                  } else {
+                    setPickingCustom(false);
+                    change({ voiceStyle: next });
+                  }
+                }}
+              >
+                {VOICE_STYLE_PRESETS.map((p) => (
+                  <option key={p.value} value={p.value}>{p.label}</option>
+                ))}
+              </select>
+              {showCustom && (
+                <form
+                  className="row"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (customStyle.trim()) change({ voiceStyle: customStyle.trim() });
+                  }}
+                >
+                  <input
+                    type="text"
+                    aria-label="Custom voice expression"
+                    value={customStyle}
+                    placeholder="e.g. cheerful Indonesian host"
+                    maxLength={240}
+                    onChange={(e) => setCustomStyle(e.target.value)}
+                  />
+                  <button type="submit" disabled={!customStyle.trim()}>Save</button>
+                </form>
+              )}
+            </div>
+          </Row>
+        )}
         <Row title="Captions with the voiceover" desc="Word-by-word captions are added to the video along with the audio.">
           <Switch label="Captions with the voiceover" value={prefs?.captionsOn ?? true} disabled={!prefs} onChange={(v) => change({ captionsOn: v })} />
         </Row>

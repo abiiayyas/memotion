@@ -7,7 +7,7 @@ import { getApiKey } from "../providers/store.js";
 import { alignScriptToHeard, estimateByLength } from "./align.js";
 import { applyCaptionsToProject } from "./caption.js";
 import { listEdgeVoices, POPULAR_EDGE_VOICES, synthesizeEdge } from "./edge.js";
-import { DEFAULT_LOCAL_VOICE, LOCAL_VOICES, localVoiceOptions, splitWords, synthesizeLocal, wavToMp3 } from "./localTts.js";
+import { DEFAULT_LOCAL_VOICE, LOCAL_VOICES, findFfmpeg, localVoiceOptions, splitWords, synthesizeLocal, wavToMp3 } from "./localTts.js";
 import { findWhisperBinary, whisperModelPath } from "./whisperSetup.js";
 import { listElevenLabsVoices, synthesizeElevenLabs } from "./elevenlabs.js";
 import { DEFAULT_GEMINI_VOICE, GEMINI_VOICES, isGeminiVoice, synthesizeGemini } from "./gemini.js";
@@ -20,6 +20,7 @@ export * from "./types.js";
 export * from "./caption.js";
 export * from "./edge.js";
 export * from "./localTts.js";
+export * from "./style.js";
 export * from "./transcribe.js";
 
 export async function listAllVoices(): Promise<VoiceOption[]> {
@@ -63,7 +64,7 @@ export async function generateSpeechAndCaptions(
     await mkdir(scratch, { recursive: true });
     try {
       // The API has no speed setting: speed is applied afterwards, so the voice keeps its pitch.
-      const spoken = await synthesizeGemini(req.text, key, isGeminiVoice(req.voice) ? req.voice : DEFAULT_GEMINI_VOICE);
+      const spoken = await synthesizeGemini(req.text, key, isGeminiVoice(req.voice) ? req.voice : DEFAULT_GEMINI_VOICE, undefined, undefined, req.style);
       const wav = join(scratch, "speech.wav");
       const mp3 = join(scratch, "speech.mp3");
       await writeFile(wav, spoken.wav);
@@ -80,10 +81,30 @@ export async function generateSpeechAndCaptions(
   } else if (req.provider === "elevenlabs") {
     const key = getApiKey("elevenlabs") ?? process.env.ELEVENLABS_API_KEY;
     if (!key) throw new Error("ElevenLabs API key is required. Add it in the Voice tab.");
-    const res = await synthesizeElevenLabs(req.text, key, req.voice);
-    audioBytes = res.audioBytes;
-    duration = res.duration;
-    words = res.words;
+    const res = await synthesizeElevenLabs(req.text, key, req.voice, undefined, { style: req.style });
+    if (req.rate !== 1 && findFfmpeg()) {
+      const scratch = join(tmpdir(), `memotion-elevenlabs-tts-${process.pid}-${Date.now()}`);
+      await mkdir(scratch, { recursive: true });
+      try {
+        const inMp3 = join(scratch, "in.mp3");
+        const outMp3 = join(scratch, "out.mp3");
+        await writeFile(inMp3, res.audioBytes);
+        await wavToMp3(inMp3, outMp3, req.rate);
+        audioBytes = await readFile(outMp3);
+        duration = res.duration / req.rate;
+        words = res.words.map((w) => ({
+          ...w,
+          start: Math.round((w.start / req.rate) * 1000) / 1000,
+          end: Math.round((w.end / req.rate) * 1000) / 1000,
+        }));
+      } finally {
+        await rm(scratch, { recursive: true, force: true });
+      }
+    } else {
+      audioBytes = res.audioBytes;
+      duration = res.duration;
+      words = res.words;
+    }
   } else if (req.provider === "local") {
     const voiceId = req.voice && LOCAL_VOICES[req.voice] ? req.voice : DEFAULT_LOCAL_VOICE;
     const scratch = join(tmpdir(), `memotion-local-tts-${process.pid}-${Date.now()}`);

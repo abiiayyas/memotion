@@ -66,6 +66,7 @@ const TtsArgs = z.object({
   text: z.string().min(1),
   provider: z.enum(["edge", "openai", "gemini", "elevenlabs", "local"]).optional(),
   voice: z.string().optional(),
+  style: z.string().trim().max(240).optional(),
   withCaptions: z.boolean().optional(),
   captionStyle: CaptionStyleArg.optional(),
 });
@@ -201,9 +202,18 @@ export const TOOL_SPECS: ChatCompletionTool[] = [
       parameters: {
         type: "object",
         properties: {
-          text: { type: "string", description: "The narration speech script" },
+          text: {
+            type: "string",
+            description:
+              "The narration speech script. Natural punctuation (..., !, ?, commas) improves phrasing; inline cues (<short pause>, <laugh>, <sigh> for Gemini; [excited], [warmly], [laughs], [whispers] for ElevenLabs) are supported and kept out of captions.",
+          },
           provider: { type: "string", enum: ["edge", "openai", "gemini", "elevenlabs", "local"], description: "Leave out to use the user's Settings. Set only if the user asks for a different vendor." },
           voice: { type: "string", description: "Leave out to use the user's Settings. Set only if the user asks for a particular voice (e.g. id-ID-GadisNeural, en-US-JennyNeural; for provider gemini a name such as Kore or Puck)." },
+          style: {
+            type: "string",
+            description:
+              'Delivery expression for Gemini/ElevenLabs: preset ("natural", "energetic", "warm", "calm", "dramatic", "casual", "neutral") or a short custom direction (e.g. "cheerful Indonesian host", "whispered, suspenseful"). Defaults to Settings ("natural") if omitted.',
+          },
           withCaptions: { type: "boolean", description: "Only set false to skip captions for this voiceover. It cannot turn on captions the user switched off in Settings." },
           captionStyle: { type: "string", enum: ["highlight", "pop", "classic", "clean"], description: "Leave out to use the user's Settings. Set only when the brand kit or the user names a style." },
         },

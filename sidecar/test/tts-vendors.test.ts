@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { listElevenLabsVoices, synthesizeElevenLabs, wordsFromAlignment } from "../src/audio/elevenlabs.js";
+import { ELEVENLABS_FALLBACK_MODEL, ELEVENLABS_MODEL, listElevenLabsVoices, synthesizeElevenLabs, wordsFromAlignment } from "../src/audio/elevenlabs.js";
 import { estimateWords, synthesizeOpenAi } from "../src/audio/openai.js";
 
 interface Seen {
@@ -48,6 +48,17 @@ describe("ElevenLabs", () => {
     ]);
   });
 
+  it("strips ElevenLabs v3 bracketed audio tags from word timings without swallowing unmatched brackets", () => {
+    const str = "[warmly] Halo [laughs] dunia [unmatched";
+    const chars = [...str];
+    const words = wordsFromAlignment({
+      characters: chars,
+      character_start_times_seconds: chars.map((_, i) => i * 0.05),
+      character_end_times_seconds: chars.map((_, i) => i * 0.05 + 0.04),
+    });
+    expect(words.map((w) => w.text)).toEqual(["Halo", "dunia", "[unmatched"]);
+  });
+
   describe("against a local mock", () => {
     let server: Server;
     let base: string;
@@ -58,7 +69,8 @@ describe("ElevenLabs", () => {
       const m = mockVendor((s) => {
         if (mode === "denied") return { status: 401, type: "application/json", body: '{"detail":{"status":"invalid_api_key"}}' };
         if (s.url?.endsWith("/with-timestamps")) {
-          const chars = [..."Halo dunia"];
+          const parsed = JSON.parse(s.body) as { text: string };
+          const chars = [...parsed.text];
           return {
             status: 200,
             type: "application/json",
@@ -80,16 +92,68 @@ describe("ElevenLabs", () => {
     });
     afterAll(() => server.close());
 
-    it("sends the key and model, decodes the audio and maps the words", async () => {
+    it("uses eleven_v3 with expressive default stability + tag, decodes the audio and strips the tag from words", async () => {
       mode = "ok";
       const r = await synthesizeElevenLabs("Halo dunia", "xi-key-123", "voice/with slash", base);
       expect(r.audioBytes.toString()).toBe("FAKEMP3");
       expect(r.words.map((w) => w.text)).toEqual(["Halo", "dunia"]);
-      expect(r.duration).toBeCloseTo(1.0 + 0.1, 5);
       const req = seen.at(-1)!;
       expect(req.headers["xi-api-key"]).toBe("xi-key-123");
       expect(req.url).toBe("/text-to-speech/voice%2Fwith%20slash/with-timestamps");
-      expect(JSON.parse(req.body)).toMatchObject({ text: "Halo dunia", model_id: "eleven_multilingual_v2" });
+      const sent = JSON.parse(req.body) as Record<string, unknown>;
+      expect(sent).toEqual({
+        text: "[warmly] Halo dunia",
+        model_id: ELEVENLABS_MODEL,
+        voice_settings: { stability: 0.5 },
+      });
+      expect(r.duration).toBeCloseTo(1.9 + 0.1, 5);
+    });
+
+    it("applies preset and custom styles for eleven_v3 without double-prepending existing tags", async () => {
+      mode = "ok";
+      await synthesizeElevenLabs("Ayo mulai!", "xi-key-123", "v1", base, { style: "energetic" });
+      expect(JSON.parse(seen.at(-1)!.body)).toEqual({
+        text: "[excited] Ayo mulai!",
+        model_id: ELEVENLABS_MODEL,
+        voice_settings: { stability: 0 },
+      });
+
+      await synthesizeElevenLabs("Datar saja.", "xi-key-123", "v1", base, { style: "neutral" });
+      expect(JSON.parse(seen.at(-1)!.body)).toEqual({
+        text: "Datar saja.",
+        model_id: ELEVENLABS_MODEL,
+        voice_settings: { stability: 1 },
+      });
+
+      await synthesizeElevenLabs("Rahasia nih.", "xi-key-123", "v1", base, { style: "whispered" });
+      expect(JSON.parse(seen.at(-1)!.body)).toEqual({
+        text: "[whispered] Rahasia nih.",
+        model_id: ELEVENLABS_MODEL,
+        voice_settings: { stability: 0.5 },
+      });
+
+      await synthesizeElevenLabs("[laughs] Halo dunia", "xi-key-123", "v1", base, { style: "energetic" });
+      expect(JSON.parse(seen.at(-1)!.body)).toEqual({
+        text: "[laughs] Halo dunia",
+        model_id: ELEVENLABS_MODEL,
+        voice_settings: { stability: 0 },
+      });
+    });
+
+    it("falls back to eleven_multilingual_v2 for scripts over 5000 chars and strips bracket tags", async () => {
+      mode = "ok";
+      const longText = `[excited] ${"halo ".repeat(1100)}selesai`;
+      await synthesizeElevenLabs(longText, "xi-key-123", "v1", base, { style: "energetic" });
+      const sent = JSON.parse(seen.at(-1)!.body) as { text: string; model_id: string; voice_settings: Record<string, unknown> };
+      expect(sent.model_id).toBe(ELEVENLABS_FALLBACK_MODEL);
+      expect(sent.text).not.toContain("[excited]");
+      expect(sent.text.startsWith("halo ")).toBe(true);
+      expect(sent.voice_settings).toEqual({
+        stability: 0.3,
+        similarity_boost: 0.75,
+        style: 0.6,
+        use_speaker_boost: true,
+      });
     });
 
     it("lists voices with a readable label", async () => {

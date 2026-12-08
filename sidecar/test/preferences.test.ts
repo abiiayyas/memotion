@@ -44,8 +44,9 @@ describe("preferences", () => {
     expect((await put({ maxImages: 1.5 })).status).toBe(400);
     expect((await put({ colour: "red" })).status).toBe(400);
     expect(getPreferences()).toEqual(DEFAULT_PREFERENCES);
-    const ok = await put({ maxImages: 0, whisperModel: "base" });
-    expect(await ok.json()).toMatchObject({ maxImages: 0, whisperModel: "base" });
+    const ok = await put({ maxImages: 0, whisperModel: "base", voiceStyle: "energetic" });
+    expect(await ok.json()).toMatchObject({ maxImages: 0, whisperModel: "base", voiceStyle: "energetic" });
+    expect(getPreferences().voiceStyle).toBe("energetic");
     resetPreferences();
   });
 

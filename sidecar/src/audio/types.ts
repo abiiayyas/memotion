@@ -20,6 +20,7 @@ export const TtsRequest = z.object({
   provider: z.enum(["edge", "openai", "gemini", "elevenlabs", "local"]).default("edge"),
   voice: z.string().optional(),
   rate: z.number().min(0.5).max(2.0).default(1.0),
+  style: z.string().trim().max(240).optional(),
 });
 export type TtsRequest = z.infer<typeof TtsRequest>;
 

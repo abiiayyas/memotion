@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+- **Expressive Gemini & ElevenLabs TTS:** added `speech_metadata.style` annotations to Google Gemini TTS (`gemini-3.8-flash-tts`), upgraded ElevenLabs to `eleven_v3` with `voice_settings` + inline audio tag support + caption tag filtering + `ffmpeg` `atempo` speaking rate (with automatic fallback to `eleven_multilingual_v2` over 5,000 chars), added expression presets and custom direction controls in the Voice tab and Settings, and added `style` support to the AI director's `generate_voiceover` tool.
+
 ## 0.1.3
 
 - **Preview shortcuts & compact annotation toolbar:** `Space` plays/pauses from anywhere in the editor (when not typing in a field or inside a dialog); Select, Draw, and Comment tools move into the transport row with draw pen options displayed cleanly above it.

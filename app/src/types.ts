@@ -196,6 +196,7 @@ export interface TtsRequest {
   provider: "edge" | "openai" | "gemini" | "elevenlabs" | "local";
   voice?: string;
   rate?: number;
+  style?: string;
 }
 
 export type CaptionStyle = "classic" | "highlight" | "pop" | "clean";
@@ -309,6 +310,7 @@ export interface Preferences {
   voiceVendor: "edge" | "local" | "openai" | "gemini" | "elevenlabs";
   voiceId: string;
   voiceRate: number;
+  voiceStyle: string;
   captionsOn: boolean;
   captionStyle: CaptionStyle;
   captionPosition: "bottom" | "center" | "top";

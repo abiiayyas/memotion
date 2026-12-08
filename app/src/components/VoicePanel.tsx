@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "../api";
 import { usePrefs } from "../prefs";
 import type { CaptionRequest, CaptionStyle, LocalTtsStatus, Media, Project, TtsRequest, VoiceOption } from "../types";
+import { VOICE_STYLE_PRESETS, isPresetVoiceStyle, type VoiceStyleChoice } from "../voiceStyles";
 
 type Vendor = "edge" | "local" | "openai" | "gemini" | "elevenlabs";
 type KeyVendor = "openai" | "gemini" | "elevenlabs";
@@ -33,6 +34,8 @@ export function VoicePanel({ project, onEdited }: { project: Project; onEdited: 
   const [vendor, setVendor] = useState<Vendor>("edge");
   const [voice, setVoice] = useState("id-ID-GadisNeural");
   const [rate, setRate] = useState(1.0);
+  const [stylePreset, setStylePreset] = useState<VoiceStyleChoice>("natural");
+  const [customStyle, setCustomStyle] = useState("");
   const [withCaptions, setWithCaptions] = useState(true);
 
   const [style, setStyle] = useState<CaptionStyle>("highlight");
@@ -50,10 +53,17 @@ export function VoicePanel({ project, onEdited }: { project: Project; onEdited: 
     setVendor(d.voiceVendor);
     setVoice(d.voiceId);
     setRate(d.voiceRate);
+    if (isPresetVoiceStyle(d.voiceStyle)) {
+      setStylePreset(d.voiceStyle.trim().toLowerCase() as VoiceStyleChoice);
+      setCustomStyle("");
+    } else {
+      setStylePreset("custom");
+      setCustomStyle(d.voiceStyle);
+    }
     setWithCaptions(d.captionsOn);
     setStyle(d.captionStyle);
     setPosition(d.captionPosition);
-  }, [d?.voiceVendor, d?.voiceId, d?.voiceRate, d?.captionsOn, d?.captionStyle, d?.captionPosition]);
+  }, [d?.voiceVendor, d?.voiceId, d?.voiceRate, d?.voiceStyle, d?.captionsOn, d?.captionStyle, d?.captionPosition]);
 
   const [selectedMedia, setSelectedMedia] = useState("");
   const [keyDraft, setKeyDraft] = useState("");
@@ -164,7 +174,14 @@ export function VoicePanel({ project, onEdited }: { project: Project; onEdited: 
     setWarning(null);
     setNotice("Generating speech and word timings…");
     try {
-      const tts: TtsRequest = { text: text.trim(), provider: vendor, voice, rate };
+      const effectiveStyle = stylePreset === "custom" ? customStyle.trim() || "natural" : stylePreset;
+      const tts: TtsRequest = {
+        text: text.trim(),
+        provider: vendor,
+        voice,
+        rate,
+        ...(vendor === "gemini" || vendor === "elevenlabs" ? { style: effectiveStyle } : {}),
+      };
       const res = await api.generateSpeech(project.id, tts, withCaptions ? captionRequest() : undefined);
       setNotice(`Voiceover ready (${res.duration.toFixed(1)}s, ${res.words.length} words).${res.captionsFile ? " Captions are on the timeline." : ""}`);
       if (res.timingEstimated) {
@@ -263,6 +280,39 @@ export function VoicePanel({ project, onEdited }: { project: Project; onEdited: 
           )}
           {vendor === "elevenlabs" && keys.elevenlabs && (
             <button className="link" onClick={() => void removeKey()}>Remove the saved ElevenLabs key</button>
+          )}
+
+          {(vendor === "gemini" || vendor === "elevenlabs") && (
+            <>
+              <div className="row">
+                <label>
+                  Expression
+                  <select value={stylePreset} onChange={(e) => setStylePreset(e.target.value as VoiceStyleChoice)} disabled={busy}>
+                    {VOICE_STYLE_PRESETS.map((p) => (
+                      <option key={p.value} value={p.value}>{p.label}</option>
+                    ))}
+                  </select>
+                </label>
+                {stylePreset === "custom" && (
+                  <label>
+                    Custom direction
+                    <input
+                      type="text"
+                      value={customStyle}
+                      onChange={(e) => setCustomStyle(e.target.value)}
+                      placeholder={vendor === "gemini" ? "e.g. cheerful Indonesian host" : "e.g. excited, whispered"}
+                      maxLength={240}
+                      disabled={busy}
+                    />
+                  </label>
+                )}
+              </div>
+              <div className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>
+                {vendor === "gemini"
+                  ? "Tip: inline tags like <short pause>, <laugh>, <sigh> add natural vocal cues and stay out of captions."
+                  : "Uses ElevenLabs v3. Inline tags like [excited], [warmly], [laughs], [whispers] steer tone and stay out of captions."}
+              </div>
+            </>
           )}
 
           <div className="row">

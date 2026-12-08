@@ -92,7 +92,7 @@ describe("Gemini TTS request", () => {
   });
   afterAll(() => server.close());
 
-  it("sends the key in a header, the text, the voice and an audio response format, and takes the last audio block", async () => {
+  it("sends the key in a header, the text with default expressive speech_metadata, the voice and an audio response format, and takes the last audio block", async () => {
     mode = "ok";
     const r = await synthesizeGemini("Halo dunia <short pause> apa kabar", "key-123456", "Puck", base);
     const s = seen.at(-1);
@@ -100,11 +100,61 @@ describe("Gemini TTS request", () => {
     expect(s?.key).toBe("key-123456");
     expect(s?.body).toMatchObject({
       model: "gemini-3.8-flash-tts",
-      input: [{ type: "user_input", content: [{ type: "text", text: "Halo dunia <short pause> apa kabar" }] }],
+      input: [
+        {
+          type: "user_input",
+          content: [
+            {
+              type: "text",
+              text: "Halo dunia <short pause> apa kabar",
+              annotations: [{ type: "speech_metadata", style: expect.stringContaining("expressive") }],
+            },
+          ],
+        },
+      ],
       response_format: { type: "audio" },
       generation_config: { speech_config: [{ voice: "Puck" }] },
     });
     expect(r.duration).toBeCloseTo(1.2, 3);
+  });
+
+  it("maps preset and custom styles into speech_metadata while keeping text verbatim, and omits annotations for neutral", async () => {
+    mode = "ok";
+    await synthesizeGemini("Ayo mulai sekarang!", "key-123456", "Kore", base, undefined, "energetic");
+    expect(seen.at(-1)?.body).toMatchObject({
+      input: [
+        {
+          type: "user_input",
+          content: [
+            {
+              type: "text",
+              text: "Ayo mulai sekarang!",
+              annotations: [{ type: "speech_metadata", style: expect.stringContaining("energetic") }],
+            },
+          ],
+        },
+      ],
+    });
+
+    await synthesizeGemini("Dengar baik-baik.", "key-123456", "Kore", base, undefined, "whispered, nervous");
+    expect(seen.at(-1)?.body).toMatchObject({
+      input: [
+        {
+          type: "user_input",
+          content: [
+            {
+              type: "text",
+              text: "Dengar baik-baik.",
+              annotations: [{ type: "speech_metadata", style: "whispered, nervous" }],
+            },
+          ],
+        },
+      ],
+    });
+
+    await synthesizeGemini("Teks datar.", "key-123456", "Kore", base, undefined, "neutral");
+    const neutralBody = seen.at(-1)?.body as { input: { content: { annotations?: unknown }[] }[] };
+    expect(neutralBody.input[0]?.content[0]?.annotations).toBeUndefined();
   });
 
   it("surfaces a rejected key with its status, and a reply without audio with a reason", async () => {

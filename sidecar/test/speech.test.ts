@@ -13,10 +13,15 @@ const prefs = (over: Partial<Preferences> = {}): Preferences => ({
 });
 
 describe("what the director's voiceover takes from Settings", () => {
-  it("uses the saved vendor, voice, speed, caption style and position when the model names none", () => {
+  it("uses the saved vendor, voice, speed, style, caption style and position when the model names none", () => {
     const { tts, captions } = resolveSpeech({ text: "Halo" }, prefs(), "landscape");
-    expect(tts).toEqual({ text: "Halo", provider: "openai", voice: "nova", rate: 1.25 });
+    expect(tts).toEqual({ text: "Halo", provider: "openai", voice: "nova", rate: 1.25, style: "natural" });
     expect(captions).toMatchObject({ style: "pop", position: "top", fontSize: 54 });
+  });
+
+  it("lets the model override voiceStyle or inherit it from Settings", () => {
+    expect(resolveSpeech({ text: "Halo" }, prefs({ voiceStyle: "warm" }), "landscape").tts.style).toBe("warm");
+    expect(resolveSpeech({ text: "Halo", style: "energetic" }, prefs({ voiceStyle: "warm" }), "landscape").tts.style).toBe("energetic");
   });
 
   it("lets the model choose a style and a voice when the user asked for them, but still uses the saved speed", () => {
