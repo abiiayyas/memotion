@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5
+
+- **Swiss Kinetic Editorial UI redesign:** replaced the floating left sidebar and rotating headline with a hairline `TopBar`, redesigned Home into a 2-column asymmetric *Production Spec Sheet* + poster showcase grid, updated the Editor to full-bleed hairline split-panes with a floating stage transport pill, adopted high-contrast dark/light Swiss tokens with International Orange accents (`#ff4814`), and bundled self-hosted `Archivo`, `Inter`, and `IBM Plex Mono` fonts for offline and CSP-compliant desktop builds.
+
 ## 0.1.4
 
 - **Expressive Gemini & ElevenLabs TTS:** added `speech_metadata.style` annotations to Google Gemini TTS (`gemini-3.8-flash-tts`), upgraded ElevenLabs to `eleven_v3` with `voice_settings` + inline audio tag support + caption tag filtering + `ffmpeg` `atempo` speaking rate (with automatic fallback to `eleven_multilingual_v2` over 5,000 chars), added expression presets and custom direction controls in the Voice tab and Settings, and added `style` support to the AI director's `generate_voiceover` tool.

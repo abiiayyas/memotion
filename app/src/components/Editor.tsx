@@ -195,12 +195,15 @@ export function Editor(p: EditorProps) {
     <div className="editor">
       <header className="editor-head">
         <button className="crumb" onClick={p.onHome}>
-          <Icon name="chevron-left" size={16} /> Home
+          <Icon name="chevron-left" size={15} /> STUDIO
         </button>
-        <span className="muted">/</span>
+        <span className="head-sep" aria-hidden="true">|</span>
         <ProjectTitle project={project} onRenamed={p.onRenamed} />
         <span className="grow" />
-        <span className="badge">{project.orientation === "portrait" ? "9:16" : "16:9"} · {project.fps} fps</span>
+        <span className="badge mono">{project.orientation === "portrait" ? "9:16" : "16:9"} / {project.fps} FPS</span>
+        <button className="icon-btn" onClick={p.openSettings} aria-label="Settings" title="Settings">
+          <Icon name="settings" size={16} />
+        </button>
         <button
           className="export-btn"
           onClick={() => {
@@ -208,7 +211,7 @@ export function Editor(p: EditorProps) {
             setExportOpen(true);
           }}
         >
-          <Icon name="download" size={16} /> Export
+          <Icon name="download" size={15} /> EXPORT MP4
         </button>
       </header>
 

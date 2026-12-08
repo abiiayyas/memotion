@@ -157,7 +157,7 @@ export function Chat({
             <Icon name="panel-left" size={18} />
           </button>
         )}
-        <strong>Director</strong> <small className="agent-tag">{agentLabel}</small>
+        <strong>01 / DIRECTOR</strong> <small className="agent-tag">{agentLabel}</small>
         <span className="grow" />
         <button className="link" onClick={clear} disabled={busy || items.length === 0}>
           New conversation
@@ -235,12 +235,12 @@ export function Chat({
           disabled={!hasProvider}
         />
         {busy ? (
-          <button type="button" className="danger" onClick={stop}>
+          <button type="button" className="danger wide" onClick={stop}>
             Stop
           </button>
         ) : (
-          <button type="submit" className="primary" disabled={(!text.trim() && !hasMarks) || !hasProvider}>
-            Send
+          <button type="submit" className="primary wide" disabled={(!text.trim() && !hasMarks) || !hasProvider}>
+            Send →
           </button>
         )}
       </form>

@@ -7,7 +7,7 @@ import { Editor } from "./components/Editor";
 import { Home } from "./components/Home";
 import { ImportDialog } from "./components/ImportDialog";
 import { Settings } from "./components/Settings";
-import { Sidebar, type View } from "./components/Sidebar";
+import { TopBar, type View } from "./components/TopBar";
 import { useMarkState } from "./marks";
 import { usePlayer } from "./player";
 import type { AgentBackend, Project } from "./types";
@@ -18,16 +18,6 @@ const AGENT_LABEL: Record<AgentBackend, string> = {
   codex: "Codex",
   opencode: "OpenCode",
 };
-
-const SIDEBAR_KEY = "memotion.sidebar";
-
-function savedCollapsed(): boolean {
-  try {
-    return localStorage.getItem(SIDEBAR_KEY) === "rail";
-  } catch {
-    return false;
-  }
-}
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -40,7 +30,6 @@ export function App() {
   const [pendingDelete, setPendingDelete] = useState<Project | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [collapsed, setCollapsed] = useState(savedCollapsed);
   const [searchTick, setSearchTick] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -111,41 +100,28 @@ export function App() {
       setDeleting(false);
     }
   }
-  const toggleSidebar = () =>
-    setCollapsed((c) => {
-      try {
-        localStorage.setItem(SIDEBAR_KEY, c ? "full" : "rail");
-      } catch {
-        // the choice just is not remembered
-      }
-      return !c;
-    });
   const inEditor = view === "project" && current !== null;
 
   if (fatal) return <div className="splash error">Could not start: {fatal}</div>;
   if (!ready) return <div className="splash">Starting…</div>;
 
   return (
-    <div className={`app ${collapsed || inEditor ? "rail" : ""}`}>
-      <Sidebar
-        projects={projects}
-        view={inEditor ? "project" : view === "project" ? "home" : view}
-        currentId={currentId}
-        collapsed={collapsed || inEditor}
-        lockedRail={inEditor}
-        onToggle={toggleSidebar}
-        onHome={() => setView("home")}
-        onBrandKits={() => setView("brand-kits")}
-        onAllProjects={() => setView("projects")}
-        onSearch={() => {
-          setView("projects");
-          setSearchTick((n) => n + 1);
-        }}
-        onSelect={openProject}
-        onDelete={askDelete}
-        openSettings={() => setSettingsOpen(true)}
-        openImport={() => setImportOpen(true)}
-      />
+    <div className="app">
+      {!inEditor && (
+        <TopBar
+          view={view === "project" ? "home" : view}
+          projectCount={projects.length}
+          onHome={() => setView("home")}
+          onAllProjects={() => setView("projects")}
+          onBrandKits={() => setView("brand-kits")}
+          onSearch={() => {
+            setView("projects");
+            setSearchTick((n) => n + 1);
+          }}
+          openImport={() => setImportOpen(true)}
+          openSettings={() => setSettingsOpen(true)}
+        />
+      )}
       {inEditor && current ? (
         <Editor
           project={current}
