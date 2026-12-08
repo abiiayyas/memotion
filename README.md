@@ -64,7 +64,7 @@ Seluruh proyek dan berkas disimpan secara lokal di komputer Anda. Kunci API disi
 
 ## Fitur Utama
 
-- **Sutradara AI & Agen Coding Lokal:** Hubungkan endpoint kompatibel OpenAI (preset OpenAI, Anthropic, Gemini, DeepSeek, xAI Grok, OpenRouter, OpenCode Zen, Command Code, Custom) atau jalankan **Claude Code**, **Codex**, dan **OpenCode** secara terisolasi lewat server MCP lokal per sesi.
+- **Sutradara AI & Agen Coding Lokal:** Hubungkan endpoint kompatibel OpenAI (preset OpenAI, Anthropic, Gemini, DeepSeek, xAI Grok, OpenRouter, OpenCode Zen, Command Code, Custom), jalankan **Claude Code** dan **Codex** secara terisolasi lewat server MCP lokal per sesi, atau gunakan agen CLI apa pun melalui **Terminal (CLI)** terintegrasi di dalam Editor.
 - **Alat Pratinjau Interaktif & Reviewer Visual:** Pilih elemen langsung dari DOM pratinjau (*Select*), coret area tertentu (*Draw*), atau tinggalkan pin komentar berwaktu (*Comment*). Penyedia dengan kemampuan visi dapat meninjau tangkapan layar adegan secara otomatis lewat alat `review`.
 - **Linimasa Visual Multi-Lajur:** Geser, pangkas tepi, belah (`S`), duplikasi (`D`), hapus (`⌫`), seleksi multi-klip dengan kotak marquee, pindah lajur, *snap*, dan *undo/redo* atomik melalui `hyperframes timeline`.
 - **Sulih Suara & Takarir Per Kata:** Dukungan **Edge TTS**, suara *offline* **Piper** (`sherpa-onnx` Bahasa Indonesia & Inggris), **OpenAI TTS**, **Google Gemini TTS**, dan **ElevenLabs**, serta transkripsi audio/video lewat Whisper API atau `whisper.cpp` lokal dengan 4 gaya takarir (`highlight`, `pop`, `classic`, `clean`).

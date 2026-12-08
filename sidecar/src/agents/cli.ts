@@ -5,7 +5,7 @@ import { delimiter, join } from "node:path";
 import { z } from "zod";
 
 /** Command-line coding agents Memotion knows how to start. */
-export type CliId = "claude" | "codex" | "opencode";
+export type CliId = "claude" | "codex";
 
 interface CliSpec {
   label: string;
@@ -30,16 +30,9 @@ export const CLI_SPECS: Record<CliId, CliSpec> = {
     install: "npm i -g @openai/codex",
     signIn: "codex login",
   },
-  opencode: {
-    label: "OpenCode",
-    vendor: "OpenCode",
-    binary: "opencode",
-    install: "curl -fsSL https://opencode.ai/install | bash",
-    signIn: "opencode auth login",
-  },
 };
 
-export const CLI_IDS: CliId[] = ["claude", "codex", "opencode"];
+export const CLI_IDS: CliId[] = ["claude", "codex"];
 
 export function isCliId(v: string): v is CliId {
   return v in CLI_SPECS;
@@ -65,7 +58,6 @@ function commonDirs(): string[] {
   const home = homedir();
   return [
     join(home, ".local", "bin"),
-    join(home, ".opencode", "bin"),
     join(home, ".bun", "bin"),
     join(home, ".claude", "local"),
     join(home, ".npm-global", "bin"),

@@ -13,7 +13,7 @@ const dataDir = mkdtempSync(join(tmpdir(), "memotion-cli-run-"));
 process.env.MEMOTION_DATA_DIR = dataDir;
 afterAll(() => rmSync(dataDir, { recursive: true, force: true }));
 
-const input = { mcpUrl: "http://127.0.0.1:1/mcp/abc", system: "SYSTEM", prompt: "make a video", cwd: "/work/p", isolatedConfigDir: "/tmp/empty-cfg" };
+const input = { mcpUrl: "http://127.0.0.1:1/mcp/abc", system: "SYSTEM", prompt: "make a video", cwd: "/work/p" };
 
 describe("how each CLI is started", () => {
   it("Claude Code: project-only settings, only Memotion's MCP, no shell or web, prompt on stdin", () => {
@@ -39,14 +39,6 @@ describe("how each CLI is started", () => {
     expect(a.at(-1)).toBe("-");
     expect(inv.stdin).toContain("SYSTEM");
     expect(inv.stdin).toContain("make a video");
-  });
-
-  it("OpenCode: empty config home, shell and web denied, only Memotion's MCP added", () => {
-    const inv = buildInvocation("opencode", input);
-    expect(inv.env.XDG_CONFIG_HOME).toBe("/tmp/empty-cfg");
-    const cfg = JSON.parse(inv.env.OPENCODE_CONFIG_CONTENT ?? "{}");
-    expect(cfg.mcp.memotion.url).toBe(input.mcpUrl);
-    expect(cfg.permission).toMatchObject({ bash: "deny", webfetch: "deny", external_directory: "deny" });
   });
 
   it("never hands Memotion's own secrets to a CLI that can run shell commands", async () => {

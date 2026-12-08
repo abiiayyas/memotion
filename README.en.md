@@ -64,7 +64,7 @@ All projects and media stay local on your computer. API keys are stored securely
 
 ## Key Features
 
-- **AI Director & Local Coding Agents:** Connect any OpenAI-compatible API (presets for OpenAI, Anthropic, Gemini, DeepSeek, xAI Grok, OpenRouter, OpenCode Zen, Command Code, Custom) or drive **Claude Code**, **Codex**, and **OpenCode** in isolation through a per-run local MCP server.
+- **AI Director & Local Coding Agents:** Connect any OpenAI-compatible API (presets for OpenAI, Anthropic, Gemini, DeepSeek, xAI Grok, OpenRouter, OpenCode Zen, Command Code, Custom), drive **Claude Code** and **Codex** in isolation through a per-run local MCP server, or launch any other coding agent via the embedded **Terminal (CLI)** inside the Editor.
 - **Interactive Preview Tools & Vision Reviewer:** Pick live DOM elements (*Select*), sketch over frames (*Draw*), or drop timed pins (*Comment*). Vision-capable providers can automatically inspect scene frames via the `review` tool before finishing.
 - **Multi-Lane Visual Timeline:** Move, edge-trim, split (`S`), duplicate (`D`), delete (`⌫`), marquee multi-select, drag across lanes, snap, and atomically undo/redo edits via `hyperframes timeline`.
 - **Voiceovers & Word-by-Word Captions:** Built-in support for **Edge TTS**, offline **Piper** voices (`sherpa-onnx` Indonesian & English), **OpenAI TTS**, **Google Gemini TTS**, and **ElevenLabs**, plus Whisper cloud or local `whisper.cpp` transcription with 4 caption styles (`highlight`, `pop`, `classic`, `clean`).

@@ -1,5 +1,7 @@
 use std::sync::Mutex;
 
+mod pty;
+
 use serde::{Deserialize, Serialize};
 use tauri::{Manager, RunEvent, State};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
@@ -115,7 +117,14 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Sidecar::default())
-        .invoke_handler(tauri::generate_handler![sidecar_info])
+        .manage(pty::PtyManager::default())
+        .invoke_handler(tauri::generate_handler![
+            sidecar_info,
+            pty::pty_spawn,
+            pty::pty_write,
+            pty::pty_resize,
+            pty::pty_kill
+        ])
         .setup(|app| {
             spawn_sidecar(app.handle()).map_err(|e| -> Box<dyn std::error::Error> { e.into() })
         })
@@ -124,6 +133,7 @@ pub fn run() {
 
     app.run(|handle, event| {
         if let RunEvent::Exit = event {
+            handle.state::<pty::PtyManager>().kill_all();
             if let Some(child) = handle.state::<Sidecar>().child.lock().expect("sidecar child lock").take() {
                 let _ = child.kill();
             }

@@ -158,49 +158,8 @@ export function parseCodexLine(line: string): CliEvent[] {
   return [];
 }
 
-// ── OpenCode: run --format json ──────────────────────────────────────────────────────────
-
-const OpenCodeLine = z.looseObject({
-  type: z.string(),
-  part: z
-    .looseObject({
-      type: z.string().optional(),
-      text: z.string().optional(),
-      tool: z.string().optional(),
-      callID: z.string().optional(),
-      state: z.looseObject({ status: z.string().optional(), input: z.unknown().optional(), output: z.string().optional(), title: z.string().optional(), error: z.string().optional() }).optional(),
-    })
-    .optional(),
-  error: z.looseObject({ name: z.string().optional(), message: z.string().optional(), data: z.looseObject({ message: z.string().optional() }).optional() }).optional(),
-});
-
-export function parseOpenCodeLine(line: string): CliEvent[] {
-  const parsed = OpenCodeLine.safeParse(parseJson(line));
-  if (!parsed.success) return [];
-  const ev = parsed.data;
-  if (ev.type === "error") {
-    const message = ev.error?.data?.message ?? ev.error?.message ?? ev.error?.name ?? "OpenCode reported an error.";
-    return [{ type: "failure", message }];
-  }
-  const part = ev.part;
-  if (!part) return [];
-  if (ev.type === "text" && part.text) return [{ type: "text", text: part.text }];
-  if (ev.type === "tool_use" && part.tool) {
-    const id = part.callID ?? `oc-${++codexSeq}`;
-    const failed = part.state?.status === "error";
-    const detail = part.state?.title ?? part.state?.error ?? part.state?.output ?? "";
-    return [
-      { type: "tool-start", id, name: part.tool, args: part.state?.input },
-      { type: "tool-result", id, ok: !failed, summary: clip(detail.replace(/\s+/g, " ").trim(), 120) },
-    ];
-  }
-  return [];
-}
-
 export function parserFor(id: CliId): (line: string) => CliEvent[] {
-  if (id === "claude") return parseClaudeLine;
-  if (id === "codex") return parseCodexLine;
-  return parseOpenCodeLine;
+  return id === "claude" ? parseClaudeLine : parseCodexLine;
 }
 
 /** Tool names (as each CLI reports them) that change files in the project. */

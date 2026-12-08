@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api } from "../api";
+import { api, watchProject } from "../api";
 import type { MarkState } from "../marks";
 import type { Player } from "../player";
 import type { BrandKit, Format, Project } from "../types";
@@ -14,6 +14,7 @@ import { MediaPanel } from "./Media";
 import { Preview } from "./Preview";
 import { SystemStatus } from "./SystemStatus";
 import { SourcesPanel } from "./Sources";
+import { TerminalPanel } from "./TerminalPanel";
 import { Timeline } from "./Timeline";
 import { VariablesPanel } from "./Variables";
 import { VoicePanel } from "./VoicePanel";
@@ -30,6 +31,17 @@ const PANEL_TABS: { id: PanelTab; label: string; icon: IconName }[] = [
 
 const PANEL_KEY = "memotion.panel";
 const DIRECTOR_KEY = "memotion.director";
+const DIRECTOR_MODE_KEY = "memotion.director.mode";
+
+type DirectorMode = "chat" | "terminal";
+
+function savedDirectorMode(): DirectorMode {
+  try {
+    return localStorage.getItem(DIRECTOR_MODE_KEY) === "terminal" ? "terminal" : "chat";
+  } catch {
+    return "chat";
+  }
+}
 
 function savedOpen(key: string): boolean {
   try {
@@ -152,6 +164,8 @@ export interface EditorProps {
   openSettings: () => void;
   autoSend: string | null;
   onAutoSent: () => void;
+  terminalLaunch?: { projectId: string; brief: string } | null;
+  onTerminalBriefUsed?: () => void;
   /** Queue a message for the director (used by Comments and Sources). */
   onAsk: (text: string) => void;
   onProjectChanged: () => void;
@@ -164,6 +178,8 @@ export function Editor(p: EditorProps) {
   const [tab, setTab] = useState<PanelTab>("media");
   const [panelOpen, setPanelOpen] = useState(() => savedOpen(PANEL_KEY));
   const [directorOpen, setDirectorOpen] = useState(() => savedOpen(DIRECTOR_KEY));
+  const [directorMode, setDirectorMode] = useState<DirectorMode>(savedDirectorMode);
+  const [terminalSeen, setTerminalSeen] = useState(() => savedDirectorMode() === "terminal");
   const [exportOpen, setExportOpen] = useState(false);
   /** Once opened, the export dialog stays mounted (hidden) so a render in progress keeps showing its progress. */
   const [exportSeen, setExportSeen] = useState(false);
@@ -178,11 +194,39 @@ export function Editor(p: EditorProps) {
     setDirectorOpen(open);
     remember(DIRECTOR_KEY, open);
   }, []);
+  const pickDirectorMode = useCallback((mode: DirectorMode) => {
+    setDirectorMode(mode);
+    if (mode === "terminal") setTerminalSeen(true);
+    try {
+      localStorage.setItem(DIRECTOR_MODE_KEY, mode);
+    } catch {
+      // not remembered
+    }
+  }, []);
 
-  // A message another panel queues (Comments, Sources) is for the director: show it.
+  // A message another panel queues (Comments, Sources) is for the director chat: show it.
   useEffect(() => {
-    if (p.autoSend) setDirector(true);
-  }, [p.autoSend, setDirector]);
+    if (p.autoSend) {
+      pickDirectorMode("chat");
+      setDirector(true);
+    }
+  }, [p.autoSend, pickDirectorMode, setDirector]);
+
+  useEffect(() => {
+    if (p.terminalLaunch) {
+      pickDirectorMode("terminal");
+      setDirector(true);
+    }
+  }, [p.terminalLaunch, pickDirectorMode, setDirector]);
+
+  // Once the embedded terminal has been opened in this editor session, watch project files so edits reload Preview & Timeline.
+  const onReload = p.onReload;
+  useEffect(() => {
+    if (!terminalSeen) return;
+    const ctl = new AbortController();
+    void watchProject(project.id, onReload, ctl.signal).catch(() => undefined);
+    return () => ctl.abort();
+  }, [project.id, terminalSeen, onReload]);
 
   function pick(id: PanelTab) {
     // Clicking the open tab again folds the panel away.
@@ -201,8 +245,8 @@ export function Editor(p: EditorProps) {
         <ProjectTitle project={project} onRenamed={p.onRenamed} />
         <span className="grow" />
         <span className="badge mono">{project.orientation === "portrait" ? "9:16" : "16:9"} / {project.fps} FPS</span>
-        <button className="icon-btn" onClick={p.openSettings} aria-label="Settings" title="Settings">
-          <Icon name="settings" size={16} />
+        <button type="button" className="head-btn" onClick={p.openSettings} aria-label="Settings" title="Settings">
+          <Icon name="settings" size={14} /> SETTINGS
         </button>
         <button
           className="export-btn"
@@ -217,24 +261,63 @@ export function Editor(p: EditorProps) {
 
       <div className={`editor-main ${panelOpen ? "" : "panel-closed"} ${directorOpen ? "" : "director-closed"}`}>
         <section className="card director">
-          {!directorOpen && (
+          {!directorOpen ? (
             <button className="side-tab rail-open" onClick={() => setDirector(true)} title="Show the director" aria-label="Show the director">
               <Icon name="panel-left" size={19} />
             </button>
+          ) : (
+            <div className="director-tabs" role="tablist" aria-label="Director workspace">
+              <button className="icon-btn" onClick={() => setDirector(false)} aria-label="Hide the director" title="Hide the director">
+                <Icon name="panel-left" size={16} />
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={directorMode === "chat"}
+                className={`director-tab ${directorMode === "chat" ? "on" : ""}`}
+                onClick={() => pickDirectorMode("chat")}
+              >
+                CHAT
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={directorMode === "terminal"}
+                className={`director-tab ${directorMode === "terminal" ? "on" : ""}`}
+                onClick={() => pickDirectorMode("terminal")}
+              >
+                TERMINAL
+              </button>
+            </div>
           )}
-          <Chat
-            key={project.id}
-            project={project}
-            onFilesChanged={p.onReload}
-            hasProvider={p.hasProvider}
-            agentLabel={p.agentLabel}
-            marks={p.marks}
-            openSettings={p.openSettings}
-            autoSend={p.autoSend}
-            onAutoSent={p.onAutoSent}
-            onCollapse={() => setDirector(false)}
-            chips={<ProjectChips project={project} onProjectChanged={p.onProjectChanged} onEdited={p.onReload} />}
-          />
+
+          <div className="director-slot" hidden={directorMode !== "chat"}>
+            <Chat
+              key={project.id}
+              project={project}
+              onFilesChanged={p.onReload}
+              hasProvider={p.hasProvider}
+              agentLabel={p.agentLabel}
+              marks={p.marks}
+              openSettings={p.openSettings}
+              autoSend={p.autoSend}
+              onAutoSent={p.onAutoSent}
+              chips={<ProjectChips project={project} onProjectChanged={p.onProjectChanged} onEdited={p.onReload} />}
+            />
+          </div>
+
+          {terminalSeen && (
+            <div className="director-slot" hidden={directorMode !== "terminal"}>
+              <TerminalPanel
+                key={project.id}
+                project={project}
+                visible={directorOpen && directorMode === "terminal"}
+                marks={p.marks}
+                initialBrief={p.terminalLaunch?.brief || null}
+                onBriefUsed={p.onTerminalBriefUsed}
+              />
+            </div>
+          )}
         </section>
 
         <section className="card stage-card">

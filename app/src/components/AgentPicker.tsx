@@ -77,6 +77,7 @@ export function AgentPicker({ onChanged }: { onChanged: () => void }) {
       <p className="hint">
         A coding agent works inside the project folder with its own file tools and Memotion's tools (check, snapshots, voice, capture, images). It uses your own
         subscription or quota for that tool. Your personal hooks, plugins and MCP servers are not loaded, and it gets no shell access except Codex's sandbox (project folder only, no network).
+        Other CLI coding agents can be launched directly via the embedded <strong>Terminal (CLI)</strong>.
       </p>
     </section>
   );

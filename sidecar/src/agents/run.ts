@@ -1,7 +1,4 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { getPreferences } from "../preferences.js";
 import { buildBrief } from "../agent/brief.js";
@@ -26,8 +23,6 @@ export interface Invocation {
 export interface InvocationInput {
   /** Full URL of this run's MCP endpoint. */
   mcpUrl: string;
-  /** An empty folder to use as a config home, for CLIs that keep user settings there. */
-  isolatedConfigDir: string;
   system: string;
   prompt: string;
   cwd: string;
@@ -68,44 +63,28 @@ export function buildInvocation(id: CliId, input: InvocationInput): Invocation {
     };
   }
   const prompt = `<instructions>\n${input.system}\n</instructions>\n\n<request>\n${input.prompt}\n</request>`;
-  if (id === "codex") {
-    return {
-      args: [
-        "exec",
-        "--json",
-        "--skip-git-repo-check",
-        "--ephemeral",
-        // Writes stay inside the project and the shell has no network.
-        "-s",
-        "workspace-write",
-        // The user's own MCP servers and plugins are not part of this job.
-        "--ignore-user-config",
-        "-c",
-        `mcp_servers.memotion.url=${JSON.stringify(input.mcpUrl)}`,
-        // Exec mode cannot ask the user; without this Codex refuses every MCP tool ("approval policy is never").
-        "-c",
-        'mcp_servers.memotion.default_tools_approval_mode="approve"',
-        "-C",
-        input.cwd,
-        "-",
-      ],
-      stdin: prompt,
-      env: {},
-    };
-  }
   return {
-    args: ["run", "--format", "json", "--dir", input.cwd, prompt],
-    env: {
-      // Its settings (and so the user's own MCP servers and plugins) live under XDG_CONFIG_HOME; sign-in is in the
-      // data folder, which stays. An empty config folder leaves only what Memotion passes below.
-      XDG_CONFIG_HOME: input.isolatedConfigDir,
-      // It also reads Claude Code's skills and prompts from the home folder.
-      OPENCODE_DISABLE_CLAUDE_CODE: "1",
-      OPENCODE_CONFIG_CONTENT: JSON.stringify({
-        mcp: { memotion: { type: "remote", url: input.mcpUrl, enabled: true } },
-        permission: { bash: "deny", webfetch: "deny", external_directory: "deny" },
-      }),
-    },
+    args: [
+      "exec",
+      "--json",
+      "--skip-git-repo-check",
+      "--ephemeral",
+      // Writes stay inside the project and the shell has no network.
+      "-s",
+      "workspace-write",
+      // The user's own MCP servers and plugins are not part of this job.
+      "--ignore-user-config",
+      "-c",
+      `mcp_servers.memotion.url=${JSON.stringify(input.mcpUrl)}`,
+      // Exec mode cannot ask the user; without this Codex refuses every MCP tool ("approval policy is never").
+      "-c",
+      'mcp_servers.memotion.default_tools_approval_mode="approve"',
+      "-C",
+      input.cwd,
+      "-",
+    ],
+    stdin: prompt,
+    env: {},
   };
 }
 
@@ -174,7 +153,6 @@ export async function* runCliAgent(projectId: string, userText: string, signal: 
     return;
   }
   const scope = openRunScope(projectId, signal);
-  const cleanup: (() => Promise<void>)[] = [];
   try {
     const spec = CLI_SPECS[id];
     const binary = await findOnPath(spec.binary);
@@ -189,11 +167,9 @@ export async function* runCliAgent(projectId: string, userText: string, signal: 
     brief.reviewer = getReviewerProvider() !== undefined && getPreferences().maxReviews > 0;
     const system = systemPrompt(meta, media, brief, true);
     const cwd = projectPath(projectId);
-    const isolatedConfigDir = await mkdtemp(join(tmpdir(), "memotion-cfg-"));
-    cleanup.push(() => rm(isolatedConfigDir, { recursive: true, force: true }));
     const prompt = withRecentConversation(await loadHistory(projectId), userText);
     const mcpUrl = `http://127.0.0.1:${selfPort()}${scope.path}`;
-    const inv = buildInvocation(id, { isolatedConfigDir, mcpUrl, system, prompt, cwd });
+    const inv = buildInvocation(id, { mcpUrl, system, prompt, cwd });
 
     const child = spawn(binary, inv.args, { cwd, env: await childEnv(inv.env), stdio: ["pipe", "pipe", "pipe"], detached: process.platform !== "win32" });
     if (child.pid !== undefined) active[child.pid] = child;
@@ -268,7 +244,6 @@ export async function* runCliAgent(projectId: string, userText: string, signal: 
     yield { type: "error", message: signal.aborted ? "Cancelled." : err instanceof Error ? err.message : String(err) };
   } finally {
     scope.close();
-    await Promise.all(cleanup.map((fn) => fn()));
     release();
   }
 }

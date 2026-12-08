@@ -136,6 +136,7 @@ const IGNORED: Record<string, true> = {
   renders: true,
   ".memotion": true,
   ".hyperframes": true,
+  "AGENTS.md": true,
 };
 
 /** Flat list of project files (relative, posix separators), without build/render noise. */

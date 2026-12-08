@@ -157,7 +157,7 @@ export function Chat({
             <Icon name="panel-left" size={18} />
           </button>
         )}
-        <strong>01 / DIRECTOR</strong> <small className="agent-tag">{agentLabel}</small>
+        <strong>DIRECTOR</strong> <small className="agent-tag">{agentLabel}</small>
         <span className="grow" />
         <button className="link" onClick={clear} disabled={busy || items.length === 0}>
           New conversation

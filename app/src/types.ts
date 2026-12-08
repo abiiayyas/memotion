@@ -337,10 +337,10 @@ export interface AboutInfo {
   gsapCached: boolean;
 }
 
-export type AgentBackend = "api" | "claude" | "codex" | "opencode";
+export type AgentBackend = "api" | "claude" | "codex";
 
 export interface CliInfo {
-  id: "claude" | "codex" | "opencode";
+  id: "claude" | "codex";
   label: string;
   vendor: string;
   found: boolean;

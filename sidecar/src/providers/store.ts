@@ -16,8 +16,8 @@ interface ConfigFile {
   reviewerProviderId: string | null;
 }
 
-export type AgentBackend = "api" | "claude" | "codex" | "opencode";
-const BACKENDS: Record<AgentBackend, true> = { api: true, claude: true, codex: true, opencode: true };
+export type AgentBackend = "api" | "claude" | "codex";
+const BACKENDS: Record<AgentBackend, true> = { api: true, claude: true, codex: true };
 
 export function isAgentBackend(v: string): v is AgentBackend {
   return v in BACKENDS;

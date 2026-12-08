@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { mayChangeFiles, parseClaudeLine, parseCodexLine, parseOpenCodeLine, type CliEvent } from "../src/agents/events.js";
+import { mayChangeFiles, parseClaudeLine, parseCodexLine, type CliEvent } from "../src/agents/events.js";
 
 const fixture = (name: string): string[] => readFileSync(join(import.meta.dirname, "fixtures", "cli", name), "utf8").trim().split("\n");
 const all = (lines: string[], parse: (l: string) => CliEvent[]): CliEvent[] => lines.flatMap(parse);
@@ -51,20 +51,6 @@ describe("Codex stream (captured from codex-cli 0.160.1)", () => {
     const failed = parseCodexLine(JSON.stringify({ type: "item.completed", item: { id: "x9", type: "command_execution", command: "false", exit_code: 1, status: "failed" } }));
     expect(failed.at(-1)).toMatchObject({ type: "tool-result", ok: false });
     expect(parseCodexLine('{"type":"turn.failed","error":{"message":"usage limit reached"}}')).toEqual([{ type: "failure", message: "usage limit reached" }]);
-  });
-});
-
-describe("OpenCode stream (captured from opencode 1.19.3)", () => {
-  const events = all(fixture("opencode-tools.jsonl"), parseOpenCodeLine);
-
-  it("reports each tool as a start and result, in order, then the answer", () => {
-    expect(events.map((e) => e.type)).toEqual(["tool-start", "tool-result", "tool-start", "tool-result", "text"]);
-    expect(events.filter((e) => e.type === "tool-start").map((e) => (e.type === "tool-start" ? e.name : ""))).toEqual(["bash", "apply_patch"]);
-    expect(events.at(-1)).toEqual({ type: "text", text: "DONE" });
-  });
-
-  it("surfaces an error event with its message", () => {
-    expect(parseOpenCodeLine('{"type":"error","error":{"name":"APIError","data":{"message":"Invalid API key"}}}')).toEqual([{ type: "failure", message: "Invalid API key" }]);
   });
 });
 

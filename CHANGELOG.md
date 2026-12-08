@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6
+
+- **Embedded Interactive Terminal (PTY):** added a native `CHAT | TERMINAL` workspace in the Editor powered by Rust `portable-pty` and `xterm.js` (synced with Swiss Dark/Light themes), automatic `AGENTS.md` project context generation, live file watching for automatic preview & timeline reload, 1-click *Send marks* / *Paste brief* actions, and direct **Terminal (CLI)** launch from Home without requiring an API key.
+- **Spacious Single-Column Swiss Home & Settings Icon Fix:** refined Home into a single-column Swiss Editorial layout (`max-width: 980px`) with collapsible *Parameters*, hairline `RECENT COMPOSITIONS` (3 latest) / `TEMPLATES` tabs, and replaced the sun-like Settings icon with a crisp gear icon (`⚙ SETTINGS` in Editor).
+- **Streamlined Built-In CLI Agents:** kept **Claude Code** and **Codex** as managed CLI agents and removed the built-in OpenCode CLI wrapper (other CLI coding agents run natively through **Terminal (CLI)**; the OpenCode Zen HTTP API preset remains available).
+
 ## 0.1.5
 
 - **Swiss Kinetic Editorial UI redesign:** replaced the floating left sidebar and rotating headline with a hairline `TopBar`, redesigned Home into a 2-column asymmetric *Production Spec Sheet* + poster showcase grid, updated the Editor to full-bleed hairline split-panes with a floating stage transport pill, adopted high-contrast dark/light Swiss tokens with International Orange accents (`#ff4814`), and bundled self-hosted `Archivo`, `Inter`, and `IBM Plex Mono` fonts for offline and CSP-compliant desktop builds.

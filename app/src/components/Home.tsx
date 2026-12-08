@@ -25,6 +25,16 @@ export function ProjectAvatar({ project, size = 28 }: { project: Pick<Project, "
   );
 }
 
+const HOME_TERMINAL_KEY = "memotion.home.terminal";
+
+function savedUseTerminal(): boolean {
+  try {
+    return localStorage.getItem(HOME_TERMINAL_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export interface HomeProps {
   projects: Project[];
   hasProvider: boolean;
@@ -34,8 +44,8 @@ export interface HomeProps {
   onBackendChanged: () => void;
   onOpen: (id: string) => void;
   onShowAll: () => void;
-  /** The project exists and its marks are set; the prompt is sent to its director. */
-  onStarted: (project: Project, prompt: string) => void;
+  /** The project exists and its marks are set; open it in Chat or Terminal mode. */
+  onStarted: (project: Project, prompt: string, mode: "chat" | "terminal") => void;
 }
 
 export function Home({ projects, hasProvider, backend: appBackend, openSettings, onBackendChanged, onOpen, onShowAll, onStarted }: HomeProps) {
@@ -72,6 +82,9 @@ export function Home({ projects, hasProvider, backend: appBackend, openSettings,
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [paramsOpen, setParamsOpen] = useState(false);
+  const [collectionTab, setCollectionTab] = useState<"recent" | "templates">("recent");
+  const [useTerminal, setUseTerminal] = useState(savedUseTerminal);
   const area = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -185,13 +198,24 @@ export function Home({ projects, hasProvider, backend: appBackend, openSettings,
     }
   }
 
+  function pickWriter(value: string) {
+    const nextTerminal = value === "terminal";
+    setUseTerminal(nextTerminal);
+    try {
+      localStorage.setItem(HOME_TERMINAL_KEY, nextTerminal ? "1" : "0");
+    } catch {
+      // not remembered
+    }
+    if (!nextTerminal) void changeBackend(value);
+  }
+
   const backend = agents?.backend ?? "api";
-  const canSend = text.trim().length > 0 && hasProvider && !busy;
+  const canSend = !busy && (useTerminal || (text.trim().length > 0 && hasProvider));
 
   async function send() {
     if (!canSend) return;
     // A suggestion's [brackets] are blanks for the user; sending them as they are would give the director nonsense.
-    const blank = pending.find((p) => text.includes(p));
+    const blank = text.trim() ? pending.find((p) => text.includes(p)) : undefined;
     if (blank) {
       setError(lang === "id" ? `Ganti ${blank} dengan isi Anda sendiri sebelum mengirim.` : `Replace ${blank} with your own details before sending.`);
       const at = text.indexOf(blank);
@@ -230,38 +254,63 @@ export function Home({ projects, hasProvider, backend: appBackend, openSettings,
           const original = files.find((f) => base(f) === name);
           if (original) prompt = prompt.replaceAll(`@${base(original)}`, m.path);
         }
-        if (res.imported.length > 0) prompt += `\n\nMedia I attached: ${res.imported.map((m) => m.path).join(", ")}`;
-        if (res.failed.length > 0) prompt += `\n\n(Could not import: ${res.failed.map((f) => `${base(f.path)} (${f.error})`).join("; ")})`;
+        if (res.imported.length > 0) prompt += `${prompt ? "\n\n" : ""}Media I attached: ${res.imported.map((m) => m.path).join(", ")}`;
+        if (res.failed.length > 0) prompt += `${prompt ? "\n\n" : ""}(Could not import: ${res.failed.map((f) => `${base(f.path)} (${f.error})`).join("; ")})`;
       }
-      onStarted({ ...project, formatId: formatId || undefined, brandKitId: kitId || undefined, skillId: skillId || undefined, picks: Object.keys(picks).length > 0 ? picks : undefined }, prompt);
+      onStarted(
+        { ...project, formatId: formatId || undefined, brandKitId: kitId || undefined, skillId: skillId || undefined, picks: Object.keys(picks).length > 0 ? picks : undefined },
+        prompt,
+        useTerminal ? "terminal" : "chat",
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setBusy(false);
     }
   }
 
-  const recent = projects.slice(0, 6);
+  const recent = projects.slice(0, 3);
   const providerName = "AI provider";
+  const activeParamsCount =
+    (fps === 60 ? 1 : 0) +
+    (formatId !== "" ? 1 : 0) +
+    (kitId !== "" ? 1 : 0) +
+    (templateId !== "" ? 1 : 0) +
+    (skillId !== "" ? 1 : 0);
+  const activeAgentLabel =
+    backend === "api"
+      ? "API PROVIDER"
+      : (agents?.clis.find((c) => c.id === backend)?.label ?? backend).toUpperCase();
 
   return (
     <main className="swiss-home">
-      <section className="swiss-brief-col" aria-label="New production brief">
-        <div className="swiss-head-block">
-          <div className="swiss-eyebrow">HTML / GSAP MOTION ENGINE</div>
-          <h1 className="swiss-title">NEW PRODUCTION BRIEF.</h1>
+      <div className="swiss-home-inner">
+        <div className="swiss-hero-row">
+          <div className="swiss-head-block">
+            <div className="swiss-eyebrow">HTML / GSAP MOTION ENGINE</div>
+            <h1 className="swiss-title">NEW PRODUCTION BRIEF.</h1>
+          </div>
+          <button
+            type="button"
+            className="swiss-agent-status"
+            onClick={openSettings}
+            title="Configure AI provider or coding agent"
+          >
+            <span className={`status-sq ${useTerminal || hasProvider ? "ok" : "bad"}`} aria-hidden="true" />
+            <span>{useTerminal ? "TERMINAL (CLI) READY" : hasProvider ? `${activeAgentLabel} READY` : "CONNECT AI PROVIDER"}</span>
+          </button>
         </div>
 
         <form
-          className="spec-sheet"
+          className="brief-box"
           onSubmit={(e) => {
             e.preventDefault();
             void send();
           }}
         >
-          <div className="spec-prompt">
+          <div className="brief-input-wrap">
             <textarea
               ref={area}
-              rows={3}
+              rows={4}
               value={text}
               onChange={(e) => {
                 setText(e.target.value);
@@ -285,7 +334,7 @@ export function Home({ projects, hasProvider, backend: appBackend, openSettings,
             {mention && (
               <div className="mention-menu" role="listbox">
                 {mentionItems.length === 0 ? (
-                  <div className="muted">{files.length === 0 ? "No media yet. Use + Add media first." : "No attached file matches."}</div>
+                  <div className="muted">{files.length === 0 ? "No media yet. Use + Media first." : "No attached file matches."}</div>
                 ) : (
                   mentionItems.map((f) => (
                     <button type="button" key={f} role="option" aria-selected="false" onMouseDown={(e) => { e.preventDefault(); insertMention(f); }}>
@@ -307,95 +356,116 @@ export function Home({ projects, hasProvider, backend: appBackend, openSettings,
             )}
           </div>
 
-          <div className="spec-grid">
-            <div className="spec-cell">
-              <span className="spec-label">Aspect Ratio</span>
-              <div className="spec-seg" role="radiogroup" aria-label="Video shape">
-                {(["landscape", "portrait"] as const).map((o) => (
-                  <button
-                    type="button"
-                    key={o}
-                    role="radio"
-                    aria-checked={orientation === o}
-                    className={orientation === o ? "on" : ""}
-                    onClick={() => setOrientation(o)}
-                    disabled={busy || template !== undefined}
-                    title={template ? "Set by the template" : undefined}
-                  >
-                    {o === "landscape" ? "16:9" : "9:16"}
-                  </button>
-                ))}
-              </div>
+          <div className="brief-bar">
+            <button type="button" className={`pill ${adding ? "pill-active" : ""}`} onClick={() => setAdding((a) => !a)} disabled={busy} aria-expanded={adding}>
+              <Icon name="plus" size={14} /> Media{files.length > 0 ? ` (${files.length})` : ""}
+            </button>
+
+            <div className="spec-seg" role="radiogroup" aria-label="Video shape">
+              {(["landscape", "portrait"] as const).map((o) => (
+                <button
+                  type="button"
+                  key={o}
+                  role="radio"
+                  aria-checked={orientation === o}
+                  className={orientation === o ? "on" : ""}
+                  onClick={() => setOrientation(o)}
+                  disabled={busy || template !== undefined}
+                  title={template ? "Set by the template" : undefined}
+                >
+                  {o === "landscape" ? "16:9" : "9:16"}
+                </button>
+              ))}
             </div>
 
-            <label className="spec-cell">
-              <span className="spec-label">Frame Rate</span>
-              <select aria-label="Frame rate" value={String(fps)} onChange={(v) => setFps(v.target.value === "60" ? 60 : 30)} disabled={busy || template !== undefined}>
-                <option value="30">30 FPS</option>
-                <option value="60">60 FPS</option>
-              </select>
-            </label>
+            <LookPicker picks={picks} onChange={setPicks} disabled={busy} />
 
-            <label className="spec-cell">
-              <span className="spec-label">Structure</span>
+            <button
+              type="button"
+              className={`pill ${paramsOpen || activeParamsCount > 0 ? "pill-active" : ""}`}
+              onClick={() => setParamsOpen((o) => !o)}
+              disabled={busy}
+              aria-expanded={paramsOpen}
+            >
+              <Icon name="sliders" size={14} /> Parameters{activeParamsCount > 0 ? ` · ${activeParamsCount}` : ""}
+            </button>
+
+            <div className="brief-submit">
               <select
-                aria-label="Structure"
-                value={formatId}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setFormatId(v);
-                  const f = formats.find((x) => x.id === v);
-                  if (f?.orientation && !template) setOrientation(f.orientation);
-                }}
-                disabled={busy}
-                title="How the director structures the video"
+                className="brief-director-select"
+                aria-label="Who writes the video"
+                value={useTerminal ? "terminal" : backend}
+                onChange={(e) => pickWriter(e.target.value)}
+                disabled={busy || agents === null}
+                title="Who writes the video"
               >
-                <option value="">Free-form</option>
-                {formats.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-              </select>
-            </label>
-
-            <label className="spec-cell">
-              <span className="spec-label">Brand Kit</span>
-              <select aria-label="Brand kit" value={kitId} onChange={(e) => setKitId(e.target.value)} disabled={busy}>
-                <option value="">No brand kit</option>
-                {kits.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
-              </select>
-            </label>
-
-            <label className="spec-cell">
-              <span className="spec-label">Template</span>
-              <select aria-label="Template" value={templateId} onChange={(e) => setTemplateId(e.target.value)} disabled={busy}>
-                <option value="">No template</option>
-                {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
-            </label>
-
-            <label className="spec-cell">
-              <span className="spec-label">Director</span>
-              <select aria-label="Who writes the video" value={backend} onChange={(e) => void changeBackend(e.target.value)} disabled={busy || agents === null} title="Who writes the video">
                 <option value="api">{providerName}</option>
                 {agents?.clis.filter((c) => c.found).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                <option value="terminal">Terminal (CLI)</option>
               </select>
-            </label>
+              <button type="submit" className="brief-cta" disabled={!canSend} aria-label="Start the video">
+                <span>{useTerminal ? (busy ? "CREATING…" : "OPEN TERMINAL") : busy ? "CREATING…" : "GENERATE"}</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
 
-            {skills.length > 0 && (
-              <label className="spec-cell full">
-                <span className="spec-label">Skill</span>
-                <select aria-label="Skill" value={skillId} onChange={(e) => setSkillId(e.target.value)} disabled={busy} title="A skill the director reads before designing. Install skills in Settings.">
-                  <option value="">No skill</option>
-                  {skills.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          {paramsOpen && (
+            <div className="brief-params-drawer">
+              <label className="spec-cell">
+                <span className="spec-label">Frame Rate</span>
+                <select aria-label="Frame rate" value={String(fps)} onChange={(e) => setFps(e.target.value === "60" ? 60 : 30)} disabled={busy || template !== undefined}>
+                  <option value="30">30 FPS</option>
+                  <option value="60">60 FPS</option>
                 </select>
               </label>
-            )}
-          </div>
 
-          <div className="spec-tools-row">
-            <button type="button" className={`pill ${adding ? "pill-active" : ""}`} onClick={() => setAdding((a) => !a)} disabled={busy} aria-expanded={adding}>
-              <Icon name="plus" size={14} /> Add media{files.length > 0 ? ` (${files.length})` : ""}
-            </button>
-            <LookPicker picks={picks} onChange={setPicks} disabled={busy} />
-          </div>
+              <label className="spec-cell">
+                <span className="spec-label">Structure</span>
+                <select
+                  aria-label="Structure"
+                  value={formatId}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setFormatId(v);
+                    const f = formats.find((x) => x.id === v);
+                    if (f?.orientation && !template) setOrientation(f.orientation);
+                  }}
+                  disabled={busy}
+                  title="How the director structures the video"
+                >
+                  <option value="">Free-form</option>
+                  {formats.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                </select>
+              </label>
+
+              <label className="spec-cell">
+                <span className="spec-label">Brand Kit</span>
+                <select aria-label="Brand kit" value={kitId} onChange={(e) => setKitId(e.target.value)} disabled={busy}>
+                  <option value="">No brand kit</option>
+                  {kits.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+                </select>
+              </label>
+
+              <label className="spec-cell">
+                <span className="spec-label">Template</span>
+                <select aria-label="Template" value={templateId} onChange={(e) => setTemplateId(e.target.value)} disabled={busy}>
+                  <option value="">No template</option>
+                  {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </label>
+
+              {skills.length > 0 && (
+                <label className="spec-cell">
+                  <span className="spec-label">Skill</span>
+                  <select aria-label="Skill" value={skillId} onChange={(e) => setSkillId(e.target.value)} disabled={busy} title="A skill the director reads before designing. Install skills in Settings.">
+                    <option value="">No skill</option>
+                    {skills.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
 
           {adding && (
             <div className="add-pop">
@@ -408,11 +478,6 @@ export function Home({ projects, hasProvider, backend: appBackend, openSettings,
               <small className="muted">Images, video, audio and fonts. They are copied into the new project when you start.{inTauri ? " You can also drop files on the window." : ""}</small>
             </div>
           )}
-
-          <button type="submit" className="spec-cta" disabled={!canSend} aria-label="Start the video">
-            <span>{busy ? "CREATING…" : "GENERATE COMPOSITION"}</span>
-            <span aria-hidden="true">→</span>
-          </button>
         </form>
 
         {suggestions.length > 0 && (
@@ -450,54 +515,71 @@ export function Home({ projects, hasProvider, backend: appBackend, openSettings,
         )}
 
         {error && <div className="notice error home-note">{error}</div>}
-        {!hasProvider && (
+        {!useTerminal && !hasProvider && (
           <div className="notice warn home-note">
             {backend === "api" ? "No AI provider is connected yet." : "The chosen coding agent is not available."}{" "}
             <button type="button" className="link" onClick={openSettings}>Choose who writes the video</button>
           </div>
         )}
-      </section>
 
-      <section className="swiss-showcase-col" aria-label="Recent compositions and templates">
-        <div className="swiss-sec-block">
-          <div className="swiss-sec-head">
-            <h2>RECENT COMPOSITIONS</h2>
-            {projects.length > 0 && (
+        <section className="swiss-collection" aria-label="Compositions and templates">
+          <div className="swiss-tabs-bar">
+            <div className="swiss-tabs" role="tablist" aria-label="Home collections">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={collectionTab === "recent"}
+                className={collectionTab === "recent" ? "on" : ""}
+                onClick={() => setCollectionTab("recent")}
+              >
+                RECENT COMPOSITIONS ({String(projects.length).padStart(2, "0")})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={collectionTab === "templates"}
+                className={collectionTab === "templates" ? "on" : ""}
+                onClick={() => setCollectionTab("templates")}
+              >
+                TEMPLATES ({String(templates.length).padStart(2, "0")})
+              </button>
+            </div>
+            {collectionTab === "recent" && projects.length > recent.length && (
               <button type="button" className="link mono" onClick={onShowAll}>
-                ALL PROJECTS ({String(projects.length).padStart(2, "0")}) →
+                ALL PROJECTS ({projects.length}) →
               </button>
             )}
           </div>
-          {recent.length === 0 ? (
+
+          {collectionTab === "recent" ? (
+            recent.length === 0 ? (
+              <div className="swiss-empty-card">
+                <strong>No compositions yet</strong>
+                <span className="muted">Describe a video above or pick a quick idea to create your first motion composition.</span>
+              </div>
+            ) : (
+              <div className="poster-grid">
+                {recent.map((p, idx) => (
+                  <button type="button" key={p.id} className="poster-card" onClick={() => onOpen(p.id)}>
+                    <div className={`poster-frame tone-${idx % 4}`} style={{ "--poster-hue": String(avatarHue(p.id)) } as React.CSSProperties}>
+                      <span className="poster-kicker mono">{String(idx + 1).padStart(2, "0")} / {p.orientation === "portrait" ? "9:16" : "16:9"}</span>
+                      <strong className="poster-headline">{p.name}</strong>
+                      <span className="poster-badge mono">{p.fps} FPS</span>
+                    </div>
+                    <div className="poster-foot">
+                      <strong>{p.name}</strong>
+                      <small className="mono">{p.orientation === "portrait" ? "9:16" : "16:9"} · {p.fps} FPS · {ago(p.updatedAt)}</small>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )
+          ) : templates.length === 0 ? (
             <div className="swiss-empty-card">
-              <strong>No compositions yet</strong>
-              <span className="muted">Write a brief in the Production Spec Sheet on the left or pick a starter card below to begin.</span>
+              <strong>No saved templates yet</strong>
+              <span className="muted">Open Archive and save any project as a template to reuse its design.</span>
             </div>
           ) : (
-            <div className="poster-grid">
-              {recent.map((p, idx) => (
-                <button type="button" key={p.id} className="poster-card" onClick={() => onOpen(p.id)}>
-                  <div className={`poster-frame tone-${idx % 4}`} style={{ "--poster-hue": String(avatarHue(p.id)) } as React.CSSProperties}>
-                    <span className="poster-kicker mono">{String(idx + 1).padStart(2, "0")} / {p.orientation === "portrait" ? "9:16" : "16:9"}</span>
-                    <strong className="poster-headline">{p.name}</strong>
-                    <span className="poster-badge mono">{p.fps} FPS</span>
-                  </div>
-                  <div className="poster-foot">
-                    <strong>{p.name}</strong>
-                    <small className="mono">{p.orientation === "portrait" ? "9:16" : "16:9"} · {p.fps} FPS · {ago(p.updatedAt)}</small>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {templates.length > 0 ? (
-          <div className="swiss-sec-block">
-            <div className="swiss-sec-head">
-              <h2>TEMPLATES</h2>
-              <span className="mono muted">{String(templates.length).padStart(2, "0")} AVAILABLE</span>
-            </div>
             <div className="poster-grid">
               {templates.map((t, idx) => (
                 <button
@@ -524,31 +606,9 @@ export function Home({ projects, hasProvider, backend: appBackend, openSettings,
                 </button>
               ))}
             </div>
-          </div>
-        ) : suggestions.length > 0 && (
-          <div className="swiss-sec-block">
-            <div className="swiss-sec-head">
-              <h2>QUICK STARTER BRIEFS</h2>
-              <span className="mono muted">CLICK TO FILL BRIEF</span>
-            </div>
-            <div className="poster-grid">
-              {suggestions.slice(0, 4).map((s, idx) => (
-                <button type="button" key={s.label} className="poster-card" onClick={() => fillSuggestion(s.text)}>
-                  <div className={`poster-frame tone-${(idx + 1) % 4}`}>
-                    <span className="poster-kicker mono">STARTER · {String(idx + 1).padStart(2, "0")}</span>
-                    <strong className="poster-headline">{s.label}</strong>
-                    <span className="poster-badge mono">PROMPT</span>
-                  </div>
-                  <div className="poster-foot">
-                    <strong>{s.label}</strong>
-                    <small className="mono">{s.text}</small>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+      </div>
     </main>
   );
 }

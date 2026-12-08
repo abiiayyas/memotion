@@ -14,6 +14,7 @@ import { registerMcpRoutes } from "./agents/mcp.js";
 import { ChatContext, markCommentsSent, renderContext } from "./marks/store.js";
 import { registerPreviewProxy } from "./preview/proxy.js";
 import { registerMarkRoutes } from "./routes/marks.js";
+import { registerTerminalRoutes } from "./routes/terminal.js";
 import { runCliAgent } from "./agents/run.js";
 import { registerContentRoutes } from "./routes/content.js";
 import { ensurePreview, stopPreview, withFreshPreview } from "./engine/preview.js";
@@ -439,6 +440,7 @@ export function buildApp(opts: ServerOptions): Hono {
   registerMcpRoutes(app);
   registerPreviewProxy(app, opts.token);
   registerMarkRoutes(app);
+  registerTerminalRoutes(app);
 
   return app;
 }

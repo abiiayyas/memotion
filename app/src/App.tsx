@@ -16,7 +16,6 @@ const AGENT_LABEL: Record<AgentBackend, string> = {
   api: "AI provider",
   claude: "Claude Code",
   codex: "Codex",
-  opencode: "OpenCode",
 };
 
 export function App() {
@@ -38,6 +37,7 @@ export function App() {
   const [reloadKey, setReloadKey] = useState(0);
   /** A message for the director that another panel queued, tied to the project it is for. */
   const [autoPrompt, setAutoPrompt] = useState<{ projectId: string; text: string } | null>(null);
+  const [terminalLaunch, setTerminalLaunch] = useState<{ projectId: string; brief: string } | null>(null);
   const player = usePlayer();
   const marks = useMarkState(currentId);
 
@@ -92,6 +92,7 @@ export function App() {
         setView((v) => (v === "project" ? "home" : v));
       }
       setAutoPrompt((a) => (a?.projectId === id ? null : a));
+      setTerminalLaunch((t) => (t?.projectId === id ? null : t));
       setPendingDelete(null);
     } catch (e) {
       // The dialog stays open with the reason (for example: the director is still working on it).
@@ -134,6 +135,8 @@ export function App() {
           openSettings={() => setSettingsOpen(true)}
           autoSend={autoPrompt?.projectId === current.id ? autoPrompt.text : null}
           onAutoSent={() => setAutoPrompt(null)}
+          terminalLaunch={terminalLaunch?.projectId === current.id ? terminalLaunch : null}
+          onTerminalBriefUsed={() => setTerminalLaunch(null)}
           onAsk={(text) => setAutoPrompt({ projectId: current.id, text })}
           onProjectChanged={() => void refreshProjects()}
           onRenamed={(renamed) => setProjects((prev) => prev.map((x) => (x.id === renamed.id ? renamed : x)))}
@@ -157,12 +160,18 @@ export function App() {
           onBackendChanged={() => void refreshProviders()}
           onOpen={openProject}
           onShowAll={() => setView("projects")}
-          onStarted={(project, prompt) => {
+          onStarted={(project, prompt, mode) => {
             setProjects((prev) => [project, ...prev]);
             setCurrentId(project.id);
             setView("project");
-            // The director starts on its own: the user already said what they want.
-            setAutoPrompt({ projectId: project.id, text: prompt });
+            if (mode === "terminal") {
+              setAutoPrompt(null);
+              setTerminalLaunch({ projectId: project.id, brief: prompt });
+            } else {
+              setTerminalLaunch(null);
+              // The director starts on its own: the user already said what they want.
+              setAutoPrompt({ projectId: project.id, text: prompt });
+            }
           }}
         />
       )}

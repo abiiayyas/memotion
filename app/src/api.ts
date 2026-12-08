@@ -261,6 +261,9 @@ export const api = {
   history: (id: string) => request<ChatItem[]>("GET", `/projects/${id}/chat`),
   clearHistory: (id: string) => request<{ ok: true }>("DELETE", `/projects/${id}/chat`),
   cancelChat: (id: string) => request<{ ok: true }>("POST", `/projects/${id}/chat/cancel`),
+  prepareTerminal: (id: string, brief?: string) =>
+    request<{ cwd: string; contextFile: string }>("POST", `/projects/${id}/terminal/prepare`, brief ? { brief } : undefined),
+  renderTerminalMarks: (id: string, context: ChatContext) => request<{ text: string }>("POST", `/projects/${id}/terminal/marks`, context),
 
   startRender: (id: string, opts: { quality: Quality; fps: 30 | 60 }) =>
     request<RenderJob>("POST", `/projects/${id}/render`, opts),
@@ -283,6 +286,19 @@ export async function* renderProgress(jobId: string, signal: AbortSignal): Async
   const c = await connect();
   const res = await fetch(`${c.base}/renders/${jobId}/events`, { headers: auth(c), signal });
   for await (const { data } of sse(res)) yield JSON.parse(data) as RenderJob;
+}
+
+export async function watchProject(projectId: string, onChanged: () => void, signal: AbortSignal): Promise<void> {
+  const c = await connect();
+  const res = await fetch(`${c.base}/projects/${projectId}/watch`, { headers: auth(c), signal });
+  for await (const { data } of sse(res)) {
+    try {
+      const ev = JSON.parse(data) as { type?: string };
+      if (ev.type === "changed") onChanged();
+    } catch {
+      // ignore malformed chunk
+    }
+  }
 }
 
 /** The frame at `seconds` as a PNG, rendered by the sidecar (takes a few seconds). */
