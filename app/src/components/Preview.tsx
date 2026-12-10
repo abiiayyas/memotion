@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { usePicker, type MarkState } from "../marks";
 import type { Player } from "../player";
-import { DrawBar, MarkLayer, MarkToolbar, useDraw } from "./PreviewTools";
+import { DrawBar, MarkLayer, MarkToolbar, PositionBar, useDraw, useElementPosition } from "./PreviewTools";
 import type { Project } from "../types";
 import { usePrefs } from "../prefs";
 
@@ -25,6 +25,7 @@ export function Preview({ project, reloadKey, player, marks }: { project: Projec
   const dims = DIMS[project.orientation];
   const picker = usePicker(player.frameRef, `${url}#${reloadKey}`);
   const draw = useDraw(project, player, picker, dims, marks);
+  const pos = useElementPosition(project, player, picker, marks);
   const { skip } = usePrefs();
   // Space plays/pauses from anywhere in the editor, except while typing or in a dialog. The ref keeps one listener for the life of the component.
   const playerRef = useRef(player);
@@ -86,7 +87,7 @@ export function Preview({ project, reloadKey, player, marks }: { project: Projec
               style={{ width: dims.w, height: dims.h, transform: `scale(${scale})` }}
               onLoad={player.pause}
             />
-            <MarkLayer project={project} player={player} scale={scale} dims={dims} picker={picker} marks={marks} draw={draw} />
+            <MarkLayer project={project} player={player} scale={scale} dims={dims} picker={picker} marks={marks} draw={draw} pos={pos} />
           </div>
         ) : (
           <div className="notice">Starting preview…</div>
@@ -120,6 +121,9 @@ export function Preview({ project, reloadKey, player, marks }: { project: Projec
         </div>
       </div>
       {marks.tool === "draw" && <DrawBar draw={draw} />}
+      {marks.tool === "select" && (marks.selection || pos.canUndo || pos.error) && (
+        <PositionBar selection={marks.selection} pos={pos} onClear={() => marks.setSelection(null)} />
+      )}
     </div>
   );
 }

@@ -361,6 +361,9 @@ export interface AgentsInfo {
 /** What the preview page reports about an element. Coordinates are composition pixels. */
 export interface Target {
   selector: string;
+  fileSelector?: string | null;
+  selectorIndex?: number | null;
+  hfId?: string | null;
   id?: string | null;
   tag: string;
   classes: string[];
@@ -371,8 +374,18 @@ export interface Target {
   compositionFile?: string | null;
   start?: string | null;
   duration?: string | null;
+  translate?: string | null;
   styles: Record<string, string>;
 }
+
+export interface ElementStylePatch {
+  file?: string;
+  target: { hfId?: string; id?: string; selector?: string; selectorIndex?: number };
+  property: "translate";
+  value: string | null;
+}
+
+export type ElementStyleResult = { ok: true; file: string; changed: boolean } | { ok: false; reason: string };
 
 export interface Selection {
   target: Target;

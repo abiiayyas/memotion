@@ -152,4 +152,17 @@ describe("timeline editing through the HyperFrames CLI", () => {
     expect(res.ok).toBe(false);
     expect((await readTimeline(id)).canUndo).toBe(true);
   }, 90_000);
+
+  it("returns an empty timeline instead of throwing when index.html is temporarily missing", async () => {
+    const file = join(projectPath(id), "index.html");
+    const saved = readFileSync(file, "utf8");
+    rmSync(file);
+    try {
+      const view = await readTimeline(id);
+      expect(view.duration).toBe(0);
+      expect(view.clips).toEqual([]);
+    } finally {
+      writeFileSync(file, saved);
+    }
+  }, 30_000);
 });

@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { getPreferences } from "../preferences.js";
 import { buildBrief } from "../agent/brief.js";
@@ -216,8 +218,8 @@ export async function* runCliAgent(projectId: string, userText: string, signal: 
           failure = ev.message;
         }
       }
-      // Reload the preview while it works, but not on every tool.
-      if (dirty && Date.now() - lastReload > 2000) {
+      // Reload the preview while it works, but not on every tool, and never mid-write while index.html is missing.
+      if (dirty && Date.now() - lastReload > 2000 && existsSync(join(cwd, "index.html"))) {
         dirty = false;
         lastReload = Date.now();
         await waitPreviewChanged(projectId, before);
@@ -229,7 +231,7 @@ export async function* runCliAgent(projectId: string, userText: string, signal: 
 
     await recordTurn(projectId, userText, finalText);
     if ((await localizeGsap(projectId).catch(() => [])).length > 0) dirty = true;
-    if (dirty || lastReload > 0) yield { type: "files-changed" };
+    if ((dirty || lastReload > 0) && existsSync(join(cwd, "index.html"))) yield { type: "files-changed" };
 
     if (signal.aborted) {
       yield { type: "error", message: "Cancelled." };

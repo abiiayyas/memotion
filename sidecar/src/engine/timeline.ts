@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -115,10 +116,57 @@ function serialized<T>(projectId: string, job: () => Promise<T>): Promise<T> {
 
 // ── read ────────────────────────────────────────────────────────────────────────────────
 
+const MISSING_INDEX_RE = /No index\.html file found|No composition found/i;
+const MISSING_INDEX_WAIT_MS = 250;
+const MISSING_INDEX_MAX_ATTEMPTS = 3;
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(signal.reason ?? new Error("Aborted"));
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason ?? new Error("Aborted"));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+async function emptyTimelineView(projectId: string): Promise<TimelineView> {
+  const h = await loadHistory(projectId);
+  return { duration: 0, clips: [], canUndo: h.undo.length > 0, canRedo: h.redo.length > 0 };
+}
+
 export async function readTimeline(projectId: string, signal?: AbortSignal): Promise<TimelineView> {
-  const res = await runCli(["timeline", "--json"], { cwd: projectPath(projectId), signal, timeoutMs: 60_000 });
-  const parsed = TimelineJson.safeParse(parseJsonTail(res.stdout));
-  if (!parsed.success) throw new Error(`Could not read the timeline: ${(res.stderr || res.stdout).slice(-600)}`);
+  const dir = projectPath(projectId);
+  const indexFile = join(dir, "index.html");
+
+  for (let attempt = 0; attempt < MISSING_INDEX_MAX_ATTEMPTS && !existsSync(indexFile); attempt++) {
+    await sleep(MISSING_INDEX_WAIT_MS, signal);
+  }
+  if (!existsSync(indexFile)) return emptyTimelineView(projectId);
+
+  let res = await runCli(["timeline", "--json"], { cwd: dir, signal, timeoutMs: 60_000 });
+  let parsed = TimelineJson.safeParse(parseJsonTail(res.stdout));
+  if (!parsed.success) {
+    const raw = (res.stderr || res.stdout).slice(-600);
+    if (MISSING_INDEX_RE.test(raw)) {
+      await sleep(MISSING_INDEX_WAIT_MS, signal);
+      if (!existsSync(indexFile)) return emptyTimelineView(projectId);
+      res = await runCli(["timeline", "--json"], { cwd: dir, signal, timeoutMs: 60_000 });
+      parsed = TimelineJson.safeParse(parseJsonTail(res.stdout));
+      if (!parsed.success) {
+        const retryRaw = (res.stderr || res.stdout).slice(-600);
+        if (MISSING_INDEX_RE.test(retryRaw)) return emptyTimelineView(projectId);
+        throw new Error(`Could not read the timeline: ${retryRaw}`);
+      }
+    } else {
+      throw new Error(`Could not read the timeline: ${raw}`);
+    }
+  }
 
   const clips: TimelineClip[] = [];
   for (const track of parsed.data.timeline.tracks) {

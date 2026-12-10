@@ -11,6 +11,9 @@ const Rect = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number
 
 export const Target = z.object({
   selector: z.string().min(1).max(300),
+  fileSelector: z.string().min(1).max(300).nullish(),
+  selectorIndex: z.number().int().min(0).max(10_000).nullish(),
+  hfId: z.string().max(100).nullish(),
   id: z.string().max(100).nullish(),
   tag: z.string().max(30),
   classes: z.array(z.string().max(60)).max(10).default([]),
@@ -21,6 +24,7 @@ export const Target = z.object({
   compositionFile: z.string().max(200).nullish(),
   start: z.string().max(20).nullish(),
   duration: z.string().max(20).nullish(),
+  translate: z.string().max(120).nullish(),
   styles: z.record(z.string(), z.string().max(120)).default({}),
 });
 export type Target = z.infer<typeof Target>;

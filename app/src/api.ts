@@ -17,6 +17,8 @@ import type {
   AgentEvent,
   EditOp,
   EditResult,
+  ElementStylePatch,
+  ElementStyleResult,
   FileVariables,
   ChatItem,
   Media,
@@ -188,6 +190,8 @@ export const api = {
   comments: (id: string) => request<MarkComment[]>("GET", `/projects/${id}/comments`),
   addComment: (id: string, c: { time: number; x: number; y: number; text: string; target?: Target }) => request<MarkComment>("POST", `/projects/${id}/comments`, c),
   deleteComment: (id: string, commentId: string) => request<{ ok: true }>("DELETE", `/projects/${id}/comments/${commentId}`),
+  setElementStyle: (id: string, patch: ElementStylePatch) =>
+    request<ElementStyleResult>("POST", `/projects/${id}/element/style`, patch),
   agents: () => request<AgentsInfo>("GET", "/agents"),
   agentBackend: () => request<{ backend: AgentBackend }>("GET", "/agents/backend"),
   setAgentBackend: (backend: AgentBackend) => request<{ backend: AgentBackend }>("PUT", "/agents/backend", { backend }),

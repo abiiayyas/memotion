@@ -9,6 +9,9 @@ export type Tool = "select" | "draw" | "comment";
 
 const TargetSchema: z.ZodType<Target> = z.object({
   selector: z.string(),
+  fileSelector: z.string().nullish(),
+  selectorIndex: z.number().int().min(0).nullish(),
+  hfId: z.string().nullish(),
   id: z.string().nullish(),
   tag: z.string(),
   classes: z.array(z.string()).default([]),
@@ -19,6 +22,7 @@ const TargetSchema: z.ZodType<Target> = z.object({
   compositionFile: z.string().nullish(),
   start: z.string().nullish(),
   duration: z.string().nullish(),
+  translate: z.string().nullish(),
   styles: z.record(z.string(), z.string()).default({}),
 });
 
@@ -27,10 +31,33 @@ const PickMessage = z.object({
   source: z.literal("memotion-pick"),
   type: z.string(),
   reqId: z.number().optional(),
+  ok: z.boolean().optional(),
+  reason: z.string().optional(),
+  moved: z.boolean().optional(),
+  before: z.string().nullish(),
+  after: z.string().nullish(),
+  dx: z.number().optional(),
+  dy: z.number().optional(),
   target: TargetSchema.nullish(),
   targets: z.array(TargetSchema).optional(),
 });
 type PickMessage = z.infer<typeof PickMessage>;
+
+export interface DragEndResult {
+  moved: boolean;
+  before: string | null;
+  after: string | null;
+  dx: number;
+  dy: number;
+  target: Target | null;
+}
+
+export interface NudgeResult {
+  ok: boolean;
+  before: string | null;
+  after: string | null;
+  target: Target | null;
+}
 
 export interface Picker {
   /** Highlight the element under a point (no result needed). */
@@ -41,8 +68,14 @@ export interface Picker {
   /** The distinct elements under these points (for a drawing and for a comment). */
   describe: (points: [number, number][], done: (targets: Target[]) => void) => void;
   /** Select an element again by its selector (after the page reloaded). */
-  reselect: (selector: string) => void;
+  reselect: (selector: string, hfId?: string | null) => void;
   clear: () => void;
+  dragStart: (x: number, y: number, preferSelected?: boolean, done?: (res: { ok: boolean; reason?: string; target: Target | null } | null) => void) => void;
+  dragMove: (dx: number, dy: number) => void;
+  dragCancel: () => void;
+  dragEnd: (done: (res: DragEndResult | null) => void) => void;
+  nudge: (dx: number, dy: number, done: (res: NudgeResult | null) => void) => void;
+  setStyle: (target: { selector: string; hfId?: string | null }, value: string | null, done?: (target: Target | null) => void) => void;
   /** False until the page's pick script has said hello (a stale or still-loading page cannot answer). */
   ready: boolean;
 }
@@ -103,9 +136,48 @@ export function usePicker(frameRef: React.RefObject<HTMLIFrameElement | null>, r
       hover: (x, y) => send({ type: "hover", x, y }),
       leave: () => send({ type: "leave" }),
       clear: () => send({ type: "clear" }),
-      reselect: (selector) => ask({ type: "select", selector }, () => undefined),
+      reselect: (selector, hfId) => ask({ type: "select", selector, hfId: hfId ?? undefined }, () => undefined),
       select: (x, y, done) => ask({ type: "select", x, y }, (a) => done(a?.target ?? null)),
       describe: (points, done) => ask({ type: "describe", points }, (a) => done(a?.targets ?? [])),
+      dragStart: (x, y, preferSelected = true, done) =>
+        ask({ type: "drag-start", x, y, preferSelected }, (a) =>
+          done?.(a ? { ok: Boolean(a.ok), reason: a.reason, target: a.target ?? null } : null),
+        ),
+      dragMove: (dx, dy) => send({ type: "drag-move", dx, dy }),
+      dragCancel: () => send({ type: "drag-cancel" }),
+      dragEnd: (done) =>
+        ask({ type: "drag-end" }, (a) =>
+          done(
+            a
+              ? {
+                  moved: Boolean(a.moved),
+                  before: a.before ?? null,
+                  after: a.after ?? null,
+                  dx: a.dx ?? 0,
+                  dy: a.dy ?? 0,
+                  target: a.target ?? null,
+                }
+              : null,
+          ),
+        ),
+      nudge: (dx, dy, done) =>
+        ask({ type: "nudge", dx, dy }, (a) =>
+          done(
+            a
+              ? {
+                  ok: Boolean(a.ok),
+                  before: a.before ?? null,
+                  after: a.after ?? null,
+                  target: a.target ?? null,
+                }
+              : null,
+          ),
+        ),
+      setStyle: (target, value, done) =>
+        ask(
+          { type: "set-style", selector: target.selector, hfId: target.hfId ?? undefined, property: "translate", value },
+          (a) => done?.(a?.target ?? null),
+        ),
     }),
     [ready, send, ask],
   );

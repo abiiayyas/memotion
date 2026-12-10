@@ -78,13 +78,18 @@ export function Timeline({
   const content = useRef<HTMLDivElement>(null);
   const fitted = useRef(false);
   const pendingScroll = useRef<number | null>(null);
+  const reqSeq = useRef(0);
   const frame = 1 / project.fps;
 
   const refresh = useCallback(async () => {
+    const seq = ++reqSeq.current;
     try {
-      setView(await api.timeline(project.id));
+      const next = await api.timeline(project.id);
+      if (seq !== reqSeq.current) return;
+      setView(next);
       setError(null);
     } catch (e) {
+      if (seq !== reqSeq.current) return;
       setError(e instanceof Error ? e.message : String(e));
     }
   }, [project.id]);
@@ -110,7 +115,7 @@ export function Timeline({
 
   // First load: fit the whole video into the visible width.
   useEffect(() => {
-    if (!view || fitted.current || !scroller.current) return;
+    if (!view || view.duration <= 0 || fitted.current || !scroller.current) return;
     fitted.current = true;
     setPps(Math.max(12, Math.min(200, (scroller.current.clientWidth - LABEL_W - 32) / Math.max(view.duration, 1))));
   }, [view]);

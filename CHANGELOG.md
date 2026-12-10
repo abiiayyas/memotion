@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8
+
+- **Direct Preview Element Positioning:** drag and drop elements directly on the Preview canvas in Select mode (with `Shift` axis-lock, `Esc` cancel, live offset readout, arrow-key nudging, numeric `X`/`Y` offset inputs, Undo, and Reset), persisted directly to `index.html` and `compositions/*.html` via inline CSS `translate`.
+- **Timeline Resilience During Agent Edits:** added brief retries and graceful empty-timeline fallback in `readTimeline`, guarded agent and terminal file-watcher reloads when `index.html` is temporarily absent mid-rewrite, and added stale-response cancellation in `Timeline` so transient `"No index.html file found"` warnings no longer appear above the timeline.
+
 ## 0.1.7
 
 - **Terminal (CLI) Responsiveness & Prompt Optimization:** added a dedicated lean `terminalPrompt` for `AGENTS.md` (removing references to unavailable MCP/internal tools and pointing directly to local skill files), upgraded PTY streaming to 60Hz coalesced (`16 ms` / `64 KB`) base64-encoded IPC batches with resize deduplication and `requestAnimationFrame` throttling, and increased the terminal file-watcher debounce to `650 ms` while ignoring `CLAUDE.md`, `GEMINI.md`, and editor temp/swap files.

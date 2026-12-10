@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import { z } from "zod";
 import { snapshotProject } from "../engine/tools.js";
 import { addComment, CommentInput, deleteComment, listComments, saveMarkImage } from "../marks/store.js";
+import { ElementStylePatch, patchElementStyle } from "../preview/elementEdit.js";
 import { readMeta } from "../projects/store.js";
 
 const TimeQuery = z.coerce.number().min(0).max(3600);
@@ -36,5 +37,12 @@ export function registerMarkRoutes(app: Hono): void {
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
     }
+  });
+
+  app.post("/projects/:id/element/style", async (c) => {
+    const id = c.req.param("id");
+    await readMeta(id);
+    const body = ElementStylePatch.parse(await c.req.json());
+    return c.json(await patchElementStyle(id, body));
   });
 }

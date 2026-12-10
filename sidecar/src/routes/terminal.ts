@@ -1,4 +1,4 @@
-import { watch, type FSWatcher } from "node:fs";
+import { existsSync, watch, type FSWatcher } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Hono } from "hono";
@@ -142,6 +142,7 @@ export function registerTerminalRoutes(app: Hono): void {
           if (timer) clearTimeout(timer);
           timer = setTimeout(() => {
             timer = undefined;
+            if (!existsSync(join(dir, "index.html"))) return;
             stream.writeSSE({ data: JSON.stringify({ type: "changed", file: lastFile }) }).catch(cleanup);
           }, WATCH_DEBOUNCE_MS);
         });
