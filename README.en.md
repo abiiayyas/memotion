@@ -20,7 +20,7 @@
 ---
 
 <div align="center">
-  <img src="docs/screenshots/editor.png" alt="Memotion Editor view — AI director chat, interactive video preview, tool panel, and multi-lane timeline" width="100%" />
+  <img src="docs/screenshots/editor.png" alt="Memotion Editor view — AI director chat and terminal, interactive video preview, media panel, and multi-lane timeline" width="100%" />
 </div>
 
 ## About Memotion
@@ -35,22 +35,17 @@ All projects and media stay local on your computer. API keys are stored securely
 
 <table>
   <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/home.png" alt="Memotion Home" width="100%" />
+    <td colspan="2" valign="top">
+      <img src="docs/screenshots/home.png" alt="Memotion Studio Home" width="100%" />
       <br />
-      <strong>Home</strong> — Write a video prompt, attach media with <code>@</code>, pick 16:9 or 9:16, story structure, visual <em>Look</em>, <em>Brand kit</em>, <em>Template</em>, frame rate, and an AI provider or local CLI coding agent.
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/annotate.png" alt="Select, Draw, and Comment on Preview" width="100%" />
-      <br />
-      <strong>Select, Draw &amp; Comment on Preview</strong> — Click elements directly on the video stage, circle areas to change, or pin timed comments so the AI director edits the exact target.
+      <strong>Home (Studio)</strong> — Write a production brief, attach media with <code>@</code>, pick 16:9 or 9:16, visual <em>Look</em>, <em>Parameters</em> (story structure, <em>Brand kit</em>, <em>Template</em>, frame rate), and an AI provider or local CLI coding agent.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/settings.png" alt="Voice, Captions, and AI Agent Settings" width="100%" />
+      <img src="docs/screenshots/settings.png" alt="Voice, Captions, and Media Settings" width="100%" />
       <br />
-      <strong>Voice, Captions &amp; AI Agents</strong> — Generate voiceovers with Edge TTS, offline Piper voices (Indonesian &amp; English), OpenAI, Google Gemini TTS, or ElevenLabs; transcribe audio with <code>whisper.cpp</code>; and configure local CLI agents.
+      <strong>Voice, Captions &amp; Media</strong> — Configure API keys and voice services (Edge TTS, offline Piper voices, OpenAI, Google Gemini TTS, ElevenLabs), adjust speaking speed and voice expression, and toggle word-by-word captions.
     </td>
     <td width="50%" valign="top">
       <img src="docs/screenshots/export.png" alt="Visual Timeline and Export MP4 Dialog" width="100%" />

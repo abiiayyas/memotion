@@ -20,7 +20,7 @@
 ---
 
 <div align="center">
-  <img src="docs/screenshots/editor.png" alt="Tampilan Editor Memotion — obrolan sutradara AI, pratinjau video interaktif, panel alat, dan linimasa multi-lajur" width="100%" />
+  <img src="docs/screenshots/editor.png" alt="Tampilan Editor Memotion — obrolan sutradara AI dan terminal, pratinjau video interaktif, panel media, dan linimasa multi-lajur" width="100%" />
 </div>
 
 ## Tentang Memotion
@@ -35,22 +35,17 @@ Seluruh proyek dan berkas disimpan secara lokal di komputer Anda. Kunci API disi
 
 <table>
   <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/home.png" alt="Beranda Memotion" width="100%" />
+    <td colspan="2" valign="top">
+      <img src="docs/screenshots/home.png" alt="Beranda Studio Memotion" width="100%" />
       <br />
-      <strong>Beranda</strong> — Tulis ide video, lampirkan media dengan <code>@</code>, pilih rasio 16:9 atau 9:16, struktur cerita, gaya visual <em>Look</em>, <em>Brand kit</em>, <em>Template</em>, frame rate, serta penyedia AI atau agen CLI lokal.
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/annotate.png" alt="Pilih, Gambar, dan Komentar di Pratinjau" width="100%" />
-      <br />
-      <strong>Pilih, Gambar &amp; Komentar di Pratinjau</strong> — Klik elemen langsung di kanvas video, lingkari area yang ingin diubah, atau sematkan komentar berwaktu agar sutradara AI merevisi elemen yang tepat.
+      <strong>Beranda (Studio)</strong> — Tulis <em>production brief</em>, lampirkan media dengan <code>@</code>, pilih rasio 16:9 atau 9:16, gaya visual <em>Look</em>, <em>Parameters</em> (struktur cerita, <em>Brand kit</em>, <em>Template</em>, frame rate), serta penyedia AI atau agen CLI lokal.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/settings.png" alt="Pengaturan Suara, Takarir, dan Agen AI" width="100%" />
+      <img src="docs/screenshots/settings.png" alt="Pengaturan Suara, Takarir, dan Media" width="100%" />
       <br />
-      <strong>Suara, Takarir &amp; Agen AI</strong> — Buat sulih suara lewat Edge TTS, suara offline Piper Bahasa Indonesia &amp; Inggris, OpenAI, Google Gemini TTS, atau ElevenLabs; transkripsi audio dengan <code>whisper.cpp</code>; serta hubungkan agen CLI lokal.
+      <strong>Suara, Takarir &amp; Media</strong> — Konfigurasi kunci API dan layanan sulih suara (Edge TTS, suara offline Piper Bahasa Indonesia &amp; Inggris, OpenAI, Google Gemini TTS, ElevenLabs), atur kecepatan serta ekspresi suara, dan aktifkan takarir per kata.
     </td>
     <td width="50%" valign="top">
       <img src="docs/screenshots/export.png" alt="Linimasa dan Dialog Ekspor MP4" width="100%" />
